@@ -62,6 +62,16 @@ Quellen: cds-mcp `search_docs` (capire), fiori-mcp `search_docs`, CAP 10.2 Runti
   `where: editorScope.user = $user`.
 - **Alternatives considered**: XSUAA-Attribut `genre` – verworfen, da Admin Zuordnungen zur Laufzeit
   pflegt und Untergenres sonst im Token stehen müssten.
+- **Spike-Ergebnis (T022, 2026-12-16, `@sap/cds` 10.2.2, `@cap-js/sqlite` 3.1.3)**: verschachteltes
+  `exists` funktioniert – kein Fallback nötig. Verwendete Bedingung:
+  `@restrict: [{ grant: '*', to: 'Editor', where: 'exists genre.ancestors[exists ancestor.editors[user = $user]]' }]`.
+  Geprüft mit und ohne `@odata.draft.enabled`: Liste enthält nur Bücher der zugeordneten Genres inkl.
+  Untergenres; geänderte `EditorGenres` wirken ohne Neustart; Zugriff per Schlüssel außerhalb des
+  Scopes → 404 („Buch nicht gefunden“ über Override `404` in `messages_de.properties`); `draftEdit`
+  außerhalb des Scopes → 403 („Keine Berechtigung“ über Override `403`). Hinweis: Fehlt dem Benutzer
+  die per `@requires` geforderte Rolle, liefert CAP außerhalb von `production` einen detaillierten
+  englischen Text („User '…' is lacking required roles …“) statt des `403`-Overrides – relevant für
+  `@AUTH-*`/„Keine Berechtigung“-Szenarien (Phase 11).
 
 ## R-05 Bearbeitung, Draft und Feldsperren
 

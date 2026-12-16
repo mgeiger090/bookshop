@@ -1,0 +1,11 @@
+locale;code;name;descr
+de;D;Entwurf;Bearbeitbar durch Redakteur
+de;R;In Prüfung;Wartet auf Lektor
+de;A;Freigegeben;Wartet auf Erscheinungsdatum
+de;P;Veröffentlicht;Für Kunden sichtbar und bestellbar
+de;X;Archiviert;Unveränderlich, nicht bestellbar
+en;D;Draft;Editable by editors
+en;R;In Review;Awaiting reviewer
+en;A;Approved;Awaiting release date
+en;P;Published;Visible to customers and orderable
+en;X;Archived;Immutable, not orderable

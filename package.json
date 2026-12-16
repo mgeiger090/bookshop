@@ -19,7 +19,17 @@
     "lint": "cds lint && eslint .",
     "test": "jest --json --outputFile=test/reports/jest.json",
     "test:coverage": "npm test; node test/behaviour-coverage.js",
-    "watch": "cds watch"
+    "watch": "cds watch",
+    "watch-shop": "cds watch --open shop/webapp/index.html?sap-ui-xx-viewCache=false",
+    "watch-editorial": "cds watch --open editorial/webapp/index.html?sap-ui-xx-viewCache=false",
+    "watch-authors": "cds watch --open authors/webapp/index.html?sap-ui-xx-viewCache=false",
+    "watch-review": "cds watch --open review/webapp/index.html?sap-ui-xx-viewCache=false",
+    "watch-sales": "cds watch --open sales/webapp/index.html?sap-ui-xx-viewCache=false",
+    "watch-orders": "cds watch --open orders/webapp/index.html?sap-ui-xx-viewCache=false",
+    "watch-admin": "cds watch --open admin/webapp/index.html?sap-ui-xx-viewCache=false",
+    "watch-genres": "cds watch --open genres/webapp/index.html?sap-ui-xx-viewCache=false",
+    "watch-publishers": "cds watch --open publishers/webapp/index.html?sap-ui-xx-viewCache=false",
+    "watch-languages": "cds watch --open languages/webapp/index.html?sap-ui-xx-viewCache=false"
   },
   "private": true,
   "engines": {
@@ -30,5 +40,106 @@
       "**/test/steps/**/*.steps.js",
       "**/test/unit/**/*.test.js"
     ]
-  }
+  },
+  "cds": {
+    "i18n": {
+      "default_language": "de"
+    },
+    "fiori": {
+      "draft_lock_timeout": "15min"
+    },
+    "requires": {
+      "[development]": {
+        "auth": {
+          "kind": "mocked",
+          "users": {
+            "alice": {
+              "roles": [
+                "Editor"
+              ]
+            },
+            "bob": {
+              "roles": [
+                "Editor"
+              ]
+            },
+            "clara": {
+              "roles": [
+                "Reviewer"
+              ]
+            },
+            "david": {
+              "roles": [
+                "Editor",
+                "Reviewer"
+              ]
+            },
+            "erik": {
+              "roles": [
+                "Sales"
+              ]
+            },
+            "frida": {
+              "roles": [
+                "Admin"
+              ]
+            },
+            "karl": {
+              "roles": [
+                "Customer"
+              ]
+            },
+            "carol": false,
+            "dave": false,
+            "erin": false,
+            "fred": false,
+            "me": false,
+            "yves": false,
+            "*": false
+          }
+        },
+        "db": {
+          "kind": "sqlite",
+          "credentials": {
+            "url": ":memory:"
+          },
+          "data": [
+            "db/data",
+            "test/data"
+          ]
+        }
+      },
+      "[test]": {
+        "db": {
+          "kind": "sqlite",
+          "credentials": {
+            "url": ":memory:"
+          },
+          "data": [
+            "db/data"
+          ]
+        }
+      },
+      "[production]": {
+        "auth": "xsuaa",
+        "db": {
+          "data": [
+            "db/data"
+          ]
+        }
+      }
+    }
+  },
+  "sapux": [
+    "app/shop",
+    "app/editorial",
+    "app/authors",
+    "app/review",
+    "app/sales",
+    "app/orders",
+    "app/admin",
+    "app/genres",
+    "app/publishers",
+    "app/languages"
+  ]
 }

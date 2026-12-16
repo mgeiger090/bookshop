@@ -1,0 +1,6 @@
+code;name;descr;criticality
+D;Entwurf;Bearbeitbar durch Redakteur;0
+R;In Prüfung;Wartet auf Lektor;2
+A;Freigegeben;Wartet auf Erscheinungsdatum;5
+P;Veröffentlicht;Für Kunden sichtbar und bestellbar;3
+X;Archiviert;Unveränderlich, nicht bestellbar;1
