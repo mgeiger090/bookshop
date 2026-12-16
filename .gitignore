@@ -155,3 +155,13 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# CAP / SAP BTP
+gen/
+mta_archives/
+resources/
+*.sqlite
+test/reports/
+
+# OS
+.DS_Store

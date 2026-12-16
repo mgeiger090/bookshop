@@ -1,0 +1,34 @@
+{
+  "name": "bookshop",
+  "version": "1.0.0",
+  "dependencies": {
+    "@sap/cds": "^10"
+  },
+  "devDependencies": {
+    "@cap-js/cds-test": "^1.0.2",
+    "@cap-js/sqlite": "^3",
+    "@cucumber/gherkin": "^43.1.1",
+    "@cucumber/messages": "^35.0.0",
+    "@sap/eslint-plugin-cds": "^4.2.5",
+    "eslint": "^10.17.0",
+    "jest": "^30.5.2",
+    "jest-cucumber": "^4.5.0"
+  },
+  "scripts": {
+    "start": "cds-serve",
+    "lint": "cds lint && eslint .",
+    "test": "jest --json --outputFile=test/reports/jest.json",
+    "test:coverage": "npm test; node test/behaviour-coverage.js",
+    "watch": "cds watch"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "jest": {
+    "testMatch": [
+      "**/test/steps/**/*.steps.js",
+      "**/test/unit/**/*.test.js"
+    ]
+  }
+}

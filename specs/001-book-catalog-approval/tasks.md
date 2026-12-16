@@ -80,10 +80,10 @@ FE-Anpassungen, `ui5`-MCP-Linter vor dem Merge von UI5-Code.
 
 **Purpose**: Projektinitialisierung
 
-- [ ] T001 Initialize CAP Node.js project in repo root with `cds init --add sqlite` (keep existing `specs/`, `test/features/`, `.specify/`), set `name: bookshop`, Node engine `>=24` and `@sap/cds` 10.x in `package.json`
-- [ ] T002 Add dev dependencies `jest`, `jest-cucumber`, `@cap-js/cds-test`, `@cucumber/gherkin`, `@cucumber/messages`, `eslint`, `@sap/eslint-plugin-cds` via `npm i -D` and configure `jest` (`testMatch`: `test/steps/**/*.steps.js`, `test/unit/**/*.test.js`) in `package.json`
-- [ ] T003 [P] Configure ESLint with `@sap/eslint-plugin-cds` recommended rules in `eslint.config.mjs` and add npm scripts `lint` (`cds lint && eslint .`), `test` (`jest --json --outputFile=test/reports/jest.json`), `test:coverage` (`npm test; node test/behaviour-coverage.js`) and `watch` (`cds watch`) in `package.json`
-- [ ] T004 [P] Extend `.gitignore` with `node_modules/`, `gen/`, `mta_archives/`, `test/reports/`, `*.sqlite`, `resources/`
+- [X] T001 Initialize CAP Node.js project in repo root with `cds init --add sqlite` (keep existing `specs/`, `test/features/`, `.specify/`), set `name: bookshop`, Node engine `>=24` and `@sap/cds` 10.x in `package.json`
+- [X] T002 Add dev dependencies `jest`, `jest-cucumber`, `@cap-js/cds-test`, `@cucumber/gherkin`, `@cucumber/messages`, `eslint`, `@sap/eslint-plugin-cds` via `npm i -D` and configure `jest` (`testMatch`: `test/steps/**/*.steps.js`, `test/unit/**/*.test.js`) in `package.json`
+- [X] T003 [P] Configure ESLint with `@sap/eslint-plugin-cds` recommended rules in `eslint.config.mjs` and add npm scripts `lint` (`cds lint && eslint .`), `test` (`jest --json --outputFile=test/reports/jest.json`), `test:coverage` (`npm test; node test/behaviour-coverage.js`) and `watch` (`cds watch`) in `package.json`
+- [X] T004 [P] Extend `.gitignore` with `node_modules/`, `gen/`, `mta_archives/`, `test/reports/`, `*.sqlite`, `resources/`
 
 ---
 
