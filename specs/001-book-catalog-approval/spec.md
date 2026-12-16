@@ -1,6 +1,6 @@
 # Feature Specification: Buchkatalog-Verwaltung mit redaktionellem Freigabeprozess
 
-**Feature Branch**: `version/specification`
+**Feature Branch**: `feature/bookshop`
 
 **Created**: 2026-12-16
 
@@ -12,6 +12,15 @@
 > unter [test/features/](../../test/features/) versioniert. Jedes Akzeptanzkriterium in diesem
 > Dokument entspricht 1:1 einem Szenario mit stabilem Tag (z. B. `@EDIT-001`). Alle Features
 > sind bis zur Implementierung mit `@wip` markiert.
+
+## Clarifications
+
+### Session 2026-12-16
+
+- Q: Darf ein Buch gelöscht werden, und wenn ja, von wem und in welchem Status? → A: Nein – Bücher können in keinem Status von keiner Rolle gelöscht werden; das Entfernen aus dem Katalog erfolgt ausschließlich über „Archivieren“ (`@LIFE-009`).
+- Q: Was soll passieren, wenn zwei Redakteure desselben Genres gleichzeitig denselben Entwurf bearbeiten? → A: Wer zuerst mit der Bearbeitung beginnt, sperrt das Buch; andere sehen „wird gerade von X bearbeitet“ und können erst nach Speichern oder Verwerfen bearbeiten (`@EDIT-013`).
+- Q: Welche Bücher, nach Status, darf jede interne Rolle lesend sehen? → A: Redakteur alle Status in seinen Genres, Lektor nur „In Prüfung“, Vertrieb „Veröffentlicht“ und „Archiviert“, Administrator alle; nicht sichtbare Bücher gelten als „nicht gefunden“ (`@AUTH-005`, `@SALES-005` angepasst).
+- Q: Ab wann genau am Erscheinungsdatum soll ein freigegebenes Buch als „Veröffentlicht“ gelten und für Kunden sichtbar sein? → A: Ab 00:00 Uhr deutscher Zeit (Europe/Berlin) am Erscheinungsdatum, spätestens 15 Minuten danach (`@LIFE-002`).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -64,6 +73,8 @@ Gherkin: [buch-erfassung.feature](../../test/features/buch-erfassung.feature)
 11. `@EDIT-011` *Redakteur darf kein Buch in einem fremden Genre anlegen*: **When** "alice" ein Buch im Genre "Sachbuch > Geschichte" anlegt, **Then** wird das Anlegen mit dem Hinweis "Keine Berechtigung für dieses Genre" abgelehnt
 
 12. `@EDIT-012` *Ein Buch in Prüfung kann nicht bearbeitet werden*: **Given** das Buch "Nachtfrost" hat den Status "In Prüfung", **When** "alice" den Titel von "Nachtfrost" ändert, **Then** wird die Änderung mit dem Hinweis "Nur Entwürfe können bearbeitet werden" abgelehnt
+
+13. `@EDIT-013` *Ein Entwurf in Bearbeitung ist für andere Redakteure gesperrt*: **Given** das Buch "Sturmzeit" im Genre "Belletristik" hat den Status "Entwurf", **And** "alice" hat mit der Bearbeitung von "Sturmzeit" begonnen und sie noch nicht abgeschlossen, **When** "david" mit der Bearbeitung von "Sturmzeit" beginnt, **Then** wird die Bearbeitung mit dem Hinweis "Buch wird gerade von alice bearbeitet" abgelehnt
 
 ---
 
@@ -126,7 +137,7 @@ Gherkin: [lebenszyklus.feature](../../test/features/lebenszyklus.feature)
 
 1. `@LIFE-001` *Freigegebenes Buch vor dem Erscheinungsdatum ist für Kunden unsichtbar*: **Given** das Buch "Nachtfrost" hat den Status "Freigegeben" mit einem Erscheinungsdatum in der Zukunft, **When** der Kunde "karl" den Katalog durchsucht, **Then** ist "Nachtfrost" nicht in den Ergebnissen enthalten
 
-2. `@LIFE-002` *Freigegebenes Buch wird am Erscheinungsdatum veröffentlicht*: **Given** das Buch "Nachtfrost" hat den Status "Freigegeben" mit dem Erscheinungsdatum "2027-03-01", **When** der "2027-03-01" erreicht ist, **Then** hat das Buch den Status "Veröffentlicht", **And** die Statushistorie enthält einen Eintrag "Freigegeben → Veröffentlicht" mit Person "System"
+2. `@LIFE-002` *Freigegebenes Buch wird am Erscheinungsdatum veröffentlicht*: **Given** das Buch "Nachtfrost" hat den Status "Freigegeben" mit dem Erscheinungsdatum "2027-03-01", **When** der "2027-03-01" um 00:00 Uhr deutscher Zeit erreicht ist, **Then** hat das Buch spätestens 15 Minuten danach den Status "Veröffentlicht", **And** die Statushistorie enthält einen Eintrag "Freigegeben → Veröffentlicht" mit Person "System"
 
 3. `@LIFE-003` *Freigabe eines Buches mit erreichtem Erscheinungsdatum veröffentlicht es sofort*: **Given** das Buch "Sturmzeit" hat den Status "In Prüfung" mit einem Erscheinungsdatum in der Vergangenheit, **When** "clara" das Buch "Sturmzeit" freigibt, **Then** hat das Buch den Status "Veröffentlicht", **And** die Statushistorie enthält die Einträge "In Prüfung → Freigegeben" durch "clara" und "Freigegeben → Veröffentlicht" durch "System"
 
@@ -147,6 +158,15 @@ Gherkin: [lebenszyklus.feature](../../test/features/lebenszyklus.feature)
 7. `@LIFE-007` *Nur veröffentlichte Bücher können archiviert werden*: **Given** das Buch "Sturmzeit" hat den Status "Entwurf", **When** "frida" das Buch "Sturmzeit" archiviert, **Then** wird das Archivieren mit dem Hinweis "Aktion im aktuellen Status nicht erlaubt" abgelehnt
 
 8. `@LIFE-008` *Archivierte Bücher sind unveränderlich*: **Given** das Buch "Nachtfrost" hat den Status "Archiviert", **When** "erik" den Preis von "Nachtfrost" ändert, **Then** wird die Änderung mit dem Hinweis "Archivierte Bücher können nicht geändert werden" abgelehnt
+
+9. `@LIFE-009` *Bücher können nicht gelöscht werden*: **Given** das Buch "Sturmzeit" hat den Status "`<status>`", **When** "`<benutzer>`" das Buch "Sturmzeit" löscht, **Then** wird das Löschen mit dem Hinweis "Bücher können nicht gelöscht werden" abgelehnt, **And** das Buch "Sturmzeit" ist unverändert vorhanden
+
+   Examples:
+
+   | benutzer | status |
+   | --- | --- |
+   | alice | Entwurf |
+   | frida | Veröffentlicht |
 
 ---
 
@@ -229,7 +249,7 @@ Gherkin: [vertrieb.feature](../../test/features/vertrieb.feature)
    | Preis | 0 | Preis muss größer als 0 sein |
    | Lagerbestand | -1 | Lagerbestand darf nicht negativ sein |
 
-5. `@SALES-005` *Vertrieb pflegt keine Preise nicht veröffentlichter Bücher*: **Given** das Buch "Sturmzeit" hat den Status "In Prüfung", **When** "erik" den Preis von "Sturmzeit" ändert, **Then** wird die Änderung mit dem Hinweis "Aktion im aktuellen Status nicht erlaubt" abgelehnt
+5. `@SALES-005` *Vertrieb pflegt keine Preise nicht veröffentlichter Bücher*: **Given** das Buch "Sturmzeit" hat den Status "In Prüfung", **When** "erik" den Preis von "Sturmzeit" ändert, **Then** wird die Änderung mit dem Hinweis "Buch nicht gefunden" abgelehnt
 
 6. `@SALES-006` *Vertrieb sieht alle Bestellungen*: **Given** es existieren Bestellungen mehrerer Kunden, **When** "erik" die Bestellübersicht öffnet, **Then** sieht "erik" alle Bestellungen mit Buch, Menge, Preis, Kunde und Zeitpunkt
 
@@ -335,6 +355,25 @@ Gherkin: [berechtigungen.feature](../../test/features/berechtigungen.feature)
 
 4. `@AUTH-004` *Redakteur sieht keine Bücher außerhalb seiner Genres*: **Given** das Buch "Die Hanse" gehört zum Genre "Sachbuch > Geschichte" und hat den Status "Entwurf", **When** "alice" die Detailansicht von "Die Hanse" direkt aufruft, **Then** erhält "alice" den Hinweis "Buch nicht gefunden"
 
+5. `@AUTH-005` *Jede Rolle sieht nur Bücher in den für ihre Aufgabe nötigen Status*: **Given** ein Buch im Genre "Belletristik" hat den Status "`<status>`", **When** "`<benutzer>`" die Bücherliste aufruft, **Then** ist das Buch für "`<benutzer>`" `<sichtbarkeit>`
+
+   Examples:
+
+   | benutzer | status | sichtbarkeit |
+   | --- | --- | --- |
+   | alice | Entwurf | sichtbar |
+   | alice | Archiviert | sichtbar |
+   | clara | In Prüfung | sichtbar |
+   | clara | Entwurf | nicht sichtbar |
+   | clara | Freigegeben | nicht sichtbar |
+   | clara | Veröffentlicht | nicht sichtbar |
+   | erik | Veröffentlicht | sichtbar |
+   | erik | Archiviert | sichtbar |
+   | erik | Entwurf | nicht sichtbar |
+   | erik | Freigegeben | nicht sichtbar |
+   | frida | Entwurf | sichtbar |
+   | frida | Freigegeben | sichtbar |
+
 ---
 
 ### User Story 8 - Administrator pflegt Stammdaten und Genre-Zuordnungen (Priority: P3)
@@ -429,6 +468,9 @@ Gherkin: [demo.feature](../../test/features/demo.feature)
 - Löschen verwendeter Genres oder zugeordneter Autoren wird verhindert (`@ADMIN-002`, `@ADMIN-007`).
 - Preisänderungen wirken nicht auf bestehende Bestellungen (`@SALES-002`).
 - Archivierte Bücher sind weder änderbar noch bestellbar (`@LIFE-008`, `@AUTH-001`).
+- Löschen eines Buches – auch eines nie eingereichten Entwurfs – wird abgelehnt (`@LIFE-009`).
+- Zwei Redakteure wollen denselben Entwurf gleichzeitig bearbeiten → der Zweite wird mit Hinweis
+  auf den bearbeitenden Benutzer abgewiesen; keine Änderung geht verloren (`@EDIT-013`).
 
 ## Requirements *(mandatory)*
 
@@ -460,19 +502,23 @@ Gherkin: [demo.feature](../../test/features/demo.feature)
 - **FR-010**: System MUST ausschließlich die Statusübergänge Entwurf → In Prüfung (Einreichen),
   In Prüfung → Freigegeben (Freigeben), In Prüfung → Entwurf (Zurückweisen),
   Freigegeben → Veröffentlicht (automatisch) und Veröffentlicht → Archiviert (Archivieren)
-  zulassen (`@REVIEW-010`, `@LIFE-007`).
+  zulassen (`@REVIEW-010`, `@LIFE-007`). Bücher können in keinem Status und von keiner Rolle
+  gelöscht werden; aus dem Katalog verschwinden sie nur durch Archivieren (`@LIFE-009`).
 - **FR-011**: Einreichen MUST nur möglich sein, wenn alle Pflichtmetadaten vollständig und gültig
   sind; fehlende bzw. ungültige Felder werden benannt (`@EDIT-008`).
 - **FR-012**: Zurückweisen MUST eine Begründung erfordern, die dem Redakteur am Buch angezeigt
   wird (`@REVIEW-003`–`@REVIEW-005`).
 - **FR-013**: System MUST das Vier-Augen-Prinzip durchsetzen: Wer ein Buch eingereicht oder als
   Letzter bearbeitet hat, darf es nicht freigeben (`@REVIEW-006`–`@REVIEW-008`).
-- **FR-014**: Ein freigegebenes Buch MUST am Erscheinungsdatum automatisch in „Veröffentlicht“
-  wechseln; ist das Datum bei Freigabe bereits erreicht, wechselt es sofort (`@LIFE-002`,
+- **FR-014**: Ein freigegebenes Buch MUST am Erscheinungsdatum ab 00:00 Uhr deutscher Zeit
+  (Europe/Berlin), spätestens 15 Minuten danach, automatisch in „Veröffentlicht“ wechseln; ist das
+  Datum bei Freigabe bereits erreicht, wechselt es sofort (`@LIFE-002`,
   `@LIFE-003`).
 - **FR-015**: Nur Entwürfe sind bibliografisch bearbeitbar. Bei veröffentlichten Büchern sind
   ausschließlich Preis und Lagerbestand änderbar; archivierte Bücher sind unveränderlich
-  (`@EDIT-012`, `@LIFE-004`, `@LIFE-008`).
+  (`@EDIT-012`, `@LIFE-004`, `@LIFE-008`). Ein Entwurf, dessen Bearbeitung ein Benutzer begonnen
+  hat, ist bis zum Speichern oder Verwerfen für andere Benutzer zur Bearbeitung gesperrt; der
+  Hinweis nennt den bearbeitenden Benutzer (`@EDIT-013`).
 - **FR-016**: System MUST jeden Statuswechsel mit Zeitpunkt, auslösender Person (bzw. „System“)
   und ggf. Kommentar protokollieren und als chronologische Historie am Buch anzeigen
   (`@LIFE-005`).
@@ -503,6 +549,11 @@ Gherkin: [demo.feature](../../test/features/demo.feature)
 - **FR-028**: System MUST alle Rollen- und Statusregeln serverseitig durchsetzen; unerlaubte
   Aufrufe – auch direkt unter Umgehung der Oberfläche – werden abgelehnt und verändern weder Daten
   noch Historie (`@AUTH-001`).
+- **FR-028a**: Lesende Sichtbarkeit nach Rolle und Status: Kunde nur „Veröffentlicht“; Redakteur
+  alle Status in seinen Genres; Lektor nur „In Prüfung“; Vertrieb „Veröffentlicht“ und
+  „Archiviert“; Administrator alle. Bei mehreren Rollen gilt die Vereinigung. Nicht sichtbare
+  Bücher werden bei Direktaufruf wie nicht vorhanden behandelt („Buch nicht gefunden“)
+  (`@AUTH-004`, `@AUTH-005`, `@SALES-005`).
 - **FR-029**: Nur angemeldete Benutzer haben Zugriff auf die Anwendung (`@AUTH-002`).
 
 **Übersicht und Arbeitslisten**
@@ -541,7 +592,8 @@ Gherkin: [demo.feature](../../test/features/demo.feature)
 - **Buch-Autor-Zuordnung**: Verknüpft Buch und Autor mit einer Position (1 = Hauptautor).
 - **Genre**: Hierarchischer Katalogbegriff mit optionalem übergeordnetem Genre
   (z. B. Belletristik > Krimi > Skandinavien).
-- **Verlag**, **Sprache**, **Währung**: Vom Administrator gepflegte Stammdaten bzw. Wertelisten.
+- **Verlag**, **Sprache**: Vom Administrator gepflegte Stammdaten. **Währung**: feste
+  Werteliste (ISO 4217), nicht über die Anwendung pflegbar.
 - **Statushistorie-Eintrag**: Buch, Ausgangs- und Zielstatus, Zeitpunkt, Person (oder „System“),
   optionaler Kommentar (bei Zurückweisung Pflicht).
 - **Bestellung**: Buch, Kunde, Menge, Preis und Währung zum Bestellzeitpunkt, Zeitpunkt.
@@ -576,7 +628,8 @@ Gherkin: [demo.feature](../../test/features/demo.feature)
 - Der Übergang Freigegeben → Veröffentlicht erfolgt automatisch durch das System (Person „System“
   in der Historie), nicht durch eine Benutzeraktion.
 - Archivieren ist nur aus „Veröffentlicht“ möglich; archivierte Bücher können nicht reaktiviert
-  werden und bleiben für Administrator und Vertrieb lesend sichtbar.
+  werden und bleiben für Administrator, Vertrieb und Redakteure ihres Genres lesend sichtbar
+  (siehe FR-028a).
 - Das Vier-Augen-Prinzip gilt für die Freigabe; Zurückweisen eigener Bücher ist durch die
   Rollentrennung ohnehin nur für Benutzer mit Redakteur- und Lektor-Rolle relevant und bleibt
   erlaubt.

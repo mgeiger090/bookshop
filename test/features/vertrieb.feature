@@ -37,7 +37,7 @@ Feature: Preise, Lagerbestand und Bestellungen im Vertrieb
   Scenario: Vertrieb pflegt keine Preise nicht veröffentlichter Bücher
     Given das Buch "Sturmzeit" hat den Status "In Prüfung"
     When "erik" den Preis von "Sturmzeit" ändert
-    Then wird die Änderung mit dem Hinweis "Aktion im aktuellen Status nicht erlaubt" abgelehnt
+    Then wird die Änderung mit dem Hinweis "Buch nicht gefunden" abgelehnt
 
   @SALES-006
   Scenario: Vertrieb sieht alle Bestellungen
