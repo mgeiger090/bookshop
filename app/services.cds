@@ -1,0 +1,11 @@
+using from './common';
+using from './shop/annotations';
+using from './editorial/annotations';
+using from './authors/annotations';
+using from './review/annotations';
+using from './sales/annotations';
+using from './orders/annotations';
+using from './admin/annotations';
+using from './genres/annotations';
+using from './publishers/annotations';
+using from './languages/annotations';
