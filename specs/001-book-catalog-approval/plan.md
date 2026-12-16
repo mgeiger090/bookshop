@@ -8,7 +8,7 @@
 
 Ein Verlag pflegt seinen Buchkatalog mit dem redaktionellen Lebenszyklus Entwurf → In Prüfung →
 Freigegeben → Veröffentlicht → Archiviert. Umsetzung als **SAP CAP (Node.js)**-Anwendung mit
-**SQLite** lokal, **SAP Fiori Elements (OData V4)**-Apps je Rolle und Vorbereitung für SAP BTP als
+**SQLite** lokal, **SAP Fiori Elements (OData V4)**-Apps je Rolle im Floorplan **List Report / Object Page (LROP)** und Vorbereitung für SAP BTP als
 **MTA** mit **XSUAA** (`xs-security.json` mit Scopes, Role-Templates und Role-Collections).
 
 Technischer Ansatz – „CAP-Standard first“ (Constitution V):
@@ -52,7 +52,7 @@ erreicht `@LIFE-002` (≤ 15 min nach 00:00 Europe/Berlin)
 deterministische, isolierte Tests (In-Memory-DB); Oberflächensprache Deutsch
 
 **Scale/Scope**: 7 Demo-Benutzer, ≥ 30 Bücher, ≥ 15 Autoren, 3+ Genre-Ebenen, 71 Gherkin-Szenarien,
-5 Rollen, 9 Fiori-Elements-Apps
+5 Rollen, 10 Fiori-Elements-Apps (alle LROP)
 
 ## Constitution Check
 
@@ -63,7 +63,7 @@ deterministische, isolierte Tests (In-Memory-DB); Oberflächensprache Deutsch
 | I | Gherkin-Spezifikation, 1:1 Akzeptanzkriterien ↔ Szenarien, stabile Tags | ✅ 71 Szenarien in `test/features/`, Tags konsistent (geprüft mit `@cucumber/gherkin`) | ✅ unverändert |
 | II | BDD mit Gherkin-Runner, Step-Definitionen gegen CAP-Service (`cds.test`) | ✅ `jest-cucumber` + `cds.test` geplant | ✅ Steps in `test/steps/`, nur Service-Aufrufe |
 | III | Behaviour-Coverage 100 %, maschinenlesbarer Report, `npm test` | ✅ Coverage-Skript geplant | ✅ `test/behaviour-coverage.js`, Report `test/reports/behaviour.json` |
-| IV | KISS / YAGNI | ✅ ein Service je Rolle, kein Framework über CAP hinaus | ✅ siehe Complexity Tracking (Closure-Tabelle, 9 Apps) |
+| IV | KISS / YAGNI | ✅ ein Service je Rolle, kein Framework über CAP hinaus | ✅ siehe Complexity Tracking (Closure-Tabelle, 10 Apps) |
 | V | CAP-Standard first (CDS in `db/`, Services in `srv/`, Annotationen, Draft, generische Handler) | ✅ Flows, `@restrict`, Draft, `@assert` | ✅ Custom-Handler nur für nicht deklarierbare Regeln ([research.md](./research.md) R-04 … R-10) |
 | Tech | Plural-PascalCase-Entitäten, camelCase-Elemente, `@requires`/`@restrict`, Struktur `db/ srv/ app/ test/` | ✅ | ✅ [data-model.md](./data-model.md) |
 | Workflow | Feature-Branch, PR auf `main`, Quality-Gates (Gherkin-Syntax, Tests grün, Coverage, `cds lint`/ESLint, UI5-Linter + Manifest-Validierung) | ✅ Branch `feature/bookshop` | ✅ npm-Skripte `lint`, `test`, `test:coverage`; UI5-Linter je App |
@@ -104,21 +104,24 @@ srv/
 ├── review-service.cds   # Lektor
 ├── sales-service.cds    # Vertrieb
 ├── admin-service.cds    # Administrator
-├── flows.cds            # @flow.status / @from / @to je Service-Entität
-├── *-service.js         # dünne Handler (orchestrieren Domänenfunktionen)
-├── lifecycle.js         # Statushistorie + automatische Veröffentlichung (cds.spawn)
+├── *-service.js         # dünne Handler (orchestrieren Domänenfunktionen); Flows (@flow.status/@from/@to) je *-service.cds
+├── lifecycle.js         # Statushistorie + automatische Veröffentlichung
+├── server.js            # registriert Veröffentlichungs-Job (cds.spawn)
 └── domain/
     ├── books.js         # isbn normalisieren/prüfen, Pflichtfelder, Feldsperren je Status, Vier-Augen
     ├── orders.js        # Mengenprüfung
+    ├── genres.js        # fullName, Closure-Zeilen
     └── calendar.js      # „heute“ in Europe/Berlin, Fälligkeit der Veröffentlichung
 app/
 ├── _i18n/               # messages_de.properties (deutsche Fehlertexte, Overrides für Flows/Draft-Lock)
+├── common.cds           # geteilte UI-Annotationen (Labels, Value Helps, Status-Criticality)
 ├── launchpage.html      # Fiori-Launchpad-Sandbox mit Kacheln je App (lokal)
 ├── shop/                # Kunde: Katalog & Bestellen
 ├── editorial/           # Redakteur: Bücher
 ├── authors/             # Redakteur: Autoren
 ├── review/              # Lektor: Bücher in Prüfung
-├── sales/               # Vertrieb: Preise/Bestand + Bestellungen
+├── sales/               # Vertrieb: Preise/Bestand (+ Bestellungen je Buch)
+├── orders/              # Vertrieb: alle Bestellungen
 ├── admin/               # Administrator: alle Bücher, Archivieren
 ├── genres/              # Administrator: Genre-Hierarchie + Redakteur-Zuordnungen
 ├── publishers/          # Administrator: Verlage
@@ -135,13 +138,27 @@ test/
 
 **Structure Decision**: CAP-Standardstruktur (`db/`, `srv/`, `app/`, `test/`) gemäß Constitution.
 Ein OData-Service und eine (bzw. mehrere) Fiori-Elements-App(s) je Rolle, damit Aktionen,
-Sichtbarkeit und Startliste rein deklarativ je Service/App gesteuert werden.
+Sichtbarkeit und Startliste rein deklarativ je Service/App gesteuert werden. Alle Apps nutzen den
+Floorplan **List Report / Object Page** (OData V4, `sap.fe.templates`, Draft wo vorgesehen).
+
+### Parallelisierung (Orchestrator)
+
+Die Umsetzung erfolgt in drei Stufen (Details und Datei-Ownership in [tasks.md](./tasks.md)):
+
+1. **Grundlage (sequenziell)**: Datenmodell, Referenzdaten, Mock-Auth, alle reinen
+   Domänenfunktionen, `lifecycle.js`, Message-Bundle, `app/common.cds`, Testinfrastruktur mit
+   DB-Fixtures, leere Service-Hüllen und vorregistrierte Apps in `package.json`.
+2. **Parallele Tracks**: Redaktion (US1), Lektorat (US2), Shop (US4), Vertrieb (US5),
+   Administration (US8), Demo-Daten (US9) – je Track eigener Service, eigene LROP-App(s), eigene
+   Step-Datei, eigener Git-Worktree. Geteilte Dateien sind für Tracks read-only.
+3. **Integration (sequenziell)**: Merge, service-übergreifende Stories US3, US7, US6 und
+   Restszenarien, Quality Gates, BTP-Artefakte.
 
 ## Complexity Tracking
 
 | Abweichung / Zusatzaufwand | Warum nötig | Einfachere Alternative verworfen, weil |
 |---|---|---|
 | Closure-Tabelle `GenreAncestors` (per Handler gepflegt) | Redakteursrechte und Kundenfilter gelten inkl. aller Untergenres beliebiger Tiefe (FR-006, FR-020, FR-023) – in `@restrict where` nur über Pfade/`exists` ausdrückbar | Rekursive Abfragen sind in `@restrict` nicht möglich; JWT-Attribute scheiden aus, weil Zuordnungen zur Laufzeit vom Admin geändert werden (`@ADMIN-005`) |
-| 9 Fiori-Elements-Apps | Jede FE-App hat genau eine Einstiegsliste; Rollen brauchen unterschiedliche Startlisten/Aktionen (FR-030, FR-034) | Eine App mit rollenabhängigem Verhalten erfordert Custom-Controller-Code |
+| 10 Fiori-Elements-Apps (LROP) | Jede FE-App hat genau eine Einstiegsliste; Rollen brauchen unterschiedliche Startlisten/Aktionen (FR-030, FR-034) | Eine App mit rollenabhängigem Verhalten erfordert Custom-Controller-Code |
 | Custom-Handler (ISBN-Prüfziffer, Vier-Augen, Feldsperren, Historie, Veröffentlichung, Bestellung) | Nicht deklarativ abbildbar (siehe [research.md](./research.md)) | – |
 | HANA im Produktivprofil zusätzlich zu SQLite | SQLite ist auf SAP BTP Cloud Foundry nicht persistent/unterstützt; Constitution schreibt HANA Cloud produktiv vor | Nur SQLite würde das MTA nicht lauffähig machen |

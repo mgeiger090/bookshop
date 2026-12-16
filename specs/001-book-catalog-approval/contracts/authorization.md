@@ -7,7 +7,7 @@
 | `Customer` | Kunde | CatalogService | shop |
 | `Editor` | Redakteur | EditorialService | editorial, authors |
 | `Reviewer` | Lektor | ReviewService | review |
-| `Sales` | Vertrieb | SalesService | sales |
+| `Sales` | Vertrieb | SalesService | sales, orders |
 | `Admin` | Administrator | AdminService | admin, genres, publishers, languages |
 
 Alle Services: zusätzlich `authenticated-user` implizit; anonymer Zugriff → 401 (`@AUTH-002`).

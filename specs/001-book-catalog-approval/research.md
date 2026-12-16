@@ -28,6 +28,8 @@ Quellen: cds-mcp `search_docs` (capire), fiori-mcp `search_docs`, CAP 10.2 Runti
   mit `@flow.status`; Aktionen mit `@from`/`@to`:
   `submit` (D→R), `approve` (R→A), `reject` (R→D), `archive` (P→X), `order` (`@from: #Published`).
   Der Übergang A→P („Veröffentlichen“) ist keine Benutzeraktion, sondern läuft im System (R-07).
+  Flow-Annotationen stehen je Service in dessen `*-service.cds` (keine gemeinsame Datei → parallele
+  Entwicklung ohne Konflikte).
 - **Rationale**: Generische Handler prüfen den Ausgangsstatus (409) und setzen den Zielstatus;
   Fiori erhält `Core.OperationAvailable` und `Common.SideEffects` automatisch (capire
   „Status-Transition Flows“). Erfüllt FR-010 ohne eigenen Code.
@@ -150,7 +152,8 @@ Quellen: cds-mcp `search_docs` (capire), fiori-mcp `search_docs`, CAP 10.2 Runti
 
 ## R-12 Fiori Elements Apps und UI-Steuerung
 
-- **Decision**: 9 FE-V4-Apps (List Report/Object Page), generiert per fiori-mcp
+- **Decision**: 10 FE-V4-Apps, Floorplan List Report / Object Page (shop, editorial, authors,
+  review, sales, orders, admin, genres, publishers, languages), generiert per fiori-mcp
   `generate_fiori_app_cap`, Anpassungen per fiori-mcp-Funktionalitäten bzw. Annotationen:
   - Startlisten (FR-030): Service-Projektionen + `@Common.FilterDefaultValue`
     (z. B. Redakteur: `status_code = 'D'`, `isMine = true`; Vertrieb: `stock > 0` über

@@ -12,12 +12,31 @@ description: "Task list for Buchkatalog-Verwaltung mit redaktionellem Freigabepr
 [contracts/authorization.md](./contracts/authorization.md), [quickstart.md](./quickstart.md)
 
 **Tests**: Pflicht laut Constitution (Prinzipien II und III): Jedes Gherkin-Szenario in
-`test/features/` wird über `jest-cucumber` + `cds.test` automatisiert. Je Story werden die
-Step-Definitionen **zuerst** geschrieben und müssen fehlschlagen, bevor implementiert wird. Erst wenn
-alle Szenarien einer Feature-Datei grün sind, wird deren `@wip`-Tag entfernt.
+`test/features/` wird über `jest-cucumber` + `cds.test` automatisiert. Step-Definitionen werden
+**zuerst** geschrieben und müssen fehlschlagen. `@wip` wird erst entfernt, wenn alle Szenarien einer
+Feature-Datei grün sind.
 
-**Organization**: Tasks sind nach User Story gruppiert; Phasen folgen der Priorität
-(P1: US1, US2, US3, US7 → P2: US4, US5, US6, US9 → P3: US8).
+**Organization**: Drei Stufen, gesteuert von einem Orchestrator-Agenten:
+
+1. **Grundlage (sequenziell)** – Phase 1–2 auf `feature/bookshop`: Datenmodell, alle geteilten Bausteine.
+2. **Parallele Tracks (je ein Implementierungs-Agent, eigener Branch + Worktree)** – Phase 3–8: je
+   Track ein Service + seine LROP-App(s) + seine Step-Datei. Tracks berühren **nur ihre eigenen
+   Dateien** (siehe Datei-Ownership).
+3. **Integration (sequenziell)** – Phase 9–14 auf `feature/bookshop`: Merge, service-übergreifende
+   Szenarien, Quality Gates, BTP-Readiness.
+
+## Rollen und Ablauf
+
+| Rolle | Arbeitet auf | Verantwortung |
+|---|---|---|
+| **Orchestrator** | `feature/bookshop` (Integrations-Branch) | Phase 1–2 und 9–14 selbst ausführen oder an genau einen Agenten delegieren; Worktrees anlegen (T023); je Track einen Implementierungs-Agenten mit Task-Range, Worktree-Pfad und Ownership-Liste starten; Rückfragen beantworten; Änderungswünsche an geteilten Dateien auf `feature/bookshop` umsetzen und betroffene Tracks rebasen lassen; Track-Ergebnis prüfen (Definition of Done) und mergen; Tasks in dieser Datei abhaken |
+| **Implementierungs-Agent** (je Track) | eigener Branch `feature/bookshop-<track>` im Worktree `../bookshop-worktrees/<track>` | nur die Tasks seines Tracks, nur Dateien laut Ownership; committet im Track-Branch; meldet „fertig“ oder „blockiert: benötigt Änderung an <geteilte Datei>“; merged nie selbst, bearbeitet `tasks.md` nicht |
+
+**Definition of Done je Track** (prüft der Orchestrator vor dem Merge):
+1. Alle Track-Szenarien grün (`npx jest test/steps/<feature>.steps.js`) und Unit-Tests grün.
+2. `git diff --name-only feature/bookshop...feature/bookshop-<track>` enthält nur Dateien laut Ownership.
+3. UI5-Linter und Manifest-Validierung der Track-Apps ohne Fehler.
+4. Nach dem Merge ist `npm test` auf `feature/bookshop` grün (Merge-Reihenfolge = Fertigstellungsreihenfolge; noch laufende Tracks rebasen danach auf `feature/bookshop`).
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -26,14 +45,36 @@ alle Szenarien einer Feature-Datei grün sind, wird deren `@wip`-Tag entfernt.
 
 ## Path Conventions
 
-CAP-Standardstruktur laut [plan.md](./plan.md): `db/`, `srv/`, `srv/domain/`, `app/<app>/`,
-`test/features/`, `test/steps/`, `test/support/`, `test/unit/`. Regeln aus der Constitution:
-`cds-mcp` (`search_model`, `search_docs`) vor jeder CDS-/Handler-Änderung, `fiori-mcp` für
-App-Generierung und FE-Änderungen, `ui5`-MCP-Linter vor dem Merge von UI5-Code.
+CAP-Standardstruktur laut [plan.md](./plan.md). Alle Apps: SAP Fiori Elements V4,
+Floorplan **List Report / Object Page (LROP)**, generiert per fiori-mcp `generate_fiori_app_cap`.
+Constitution: `cds-mcp` vor jeder CDS-/Handler-Änderung, `fiori-mcp` für App-Generierung und
+FE-Anpassungen, `ui5`-MCP-Linter vor dem Merge von UI5-Code.
+
+## Datei-Ownership der parallelen Tracks
+
+| Track | Story | Agent besitzt (darf ändern) | Feature-Datei / Scope im Track |
+|---|---|---|---|
+| A Redaktion | US1 | `srv/editorial-service.cds`, `srv/editorial-service.js`, `app/editorial/**`, `app/authors/**`, `test/steps/buch-erfassung.steps.js` | `buch-erfassung.feature` komplett |
+| B Lektorat | US2 | `srv/review-service.cds`, `srv/review-service.js`, `app/review/**`, `test/steps/redaktionelle-pruefung.steps.js` | `redaktionelle-pruefung.feature` ohne `@REVIEW-005` |
+| C Shop | US4 | `srv/catalog-service.cds`, `srv/catalog-service.js`, `app/shop/**`, `test/steps/katalog-und-bestellung.steps.js` | `katalog-und-bestellung.feature` komplett |
+| D Vertrieb | US5 | `srv/sales-service.cds`, `srv/sales-service.js`, `app/sales/**`, `app/orders/**`, `test/steps/vertrieb.steps.js` | `vertrieb.feature` komplett |
+| E Administration | US8 | `srv/admin-service.cds`, `srv/admin-service.js`, `app/admin/**`, `app/genres/**`, `app/publishers/**`, `app/languages/**`, `test/steps/administration.steps.js` | `administration.feature` ohne `@ADMIN-004`, `@ADMIN-005`, `@ADMIN-007` |
+| F Demo-Daten | US9 | `db/data/bookshop-Authors.csv`, `db/data/bookshop-Publishers.csv`, `db/data/bookshop-Books.csv`, `db/data/bookshop-BookAuthors.csv`, `db/data/bookshop-StatusHistory.csv`, `db/data/bookshop-Orders.csv`, Erweiterung von `db/data/bookshop-Genres.csv` und `db/data/bookshop-GenreAncestors.csv`, `app/launchpage.html`, `test/steps/demo.steps.js` | `demo.feature` ohne `@DEMO-004` |
+
+**Regeln für Track-Agenten**:
+- Geteilte Dateien (`db/schema.cds`, `srv/domain/**`, `srv/lifecycle.js`, `srv/server.js`,
+  `app/common.cds`, `app/_i18n/**`, `package.json`, `test/support/**`) sind **read-only**.
+  Benötigte Änderungen werden an den Orchestrator gemeldet und in der Grundlage/Integration umgesetzt.
+- Kein `npm install` neuer Pakete. Änderungen von fiori-mcp an `package.json` werden verworfen;
+  die nötigen Einträge sind in T022 vorab angelegt.
+- `Given`-Schritte setzen ihren Zustand ausschließlich über `test/support/fixtures.js` (direkt in
+  der DB), nie über Services anderer Tracks.
+- Jeder Track arbeitet in einem eigenen Git-Worktree/Branch (T023), merged nie selbst und endet
+  mit der Meldung an den Orchestrator (Definition of Done siehe oben).
 
 ---
 
-## Phase 1: Setup (Shared Infrastructure)
+## Phase 1: Setup (Shared Infrastructure) — sequenziell
 
 **Purpose**: Projektinitialisierung
 
@@ -44,249 +85,242 @@ App-Generierung und FE-Änderungen, `ui5`-MCP-Linter vor dem Merge von UI5-Code.
 
 ---
 
-## Phase 2: Foundational (Blocking Prerequisites)
+## Phase 2: Foundational – Datenmodell & geteilte Bausteine — sequenziell
 
-**Purpose**: Domänenmodell, Authentifizierung, Testinfrastruktur und gemeinsame Lebenszyklus-Bausteine, die alle Stories benötigen
+**Purpose**: Alles, was mehrere Tracks benötigen. Nach dieser Phase sind geteilte Dateien eingefroren.
 
-**⚠️ CRITICAL**: Keine Story-Arbeit vor Abschluss dieser Phase
+**⚠️ CRITICAL**: Kein Track startet vor Abschluss dieser Phase (Checkpoint unten)
+
+### Datenmodell
 
 - [ ] T005 Create code lists `BookStatus` (`code` enum `BookStatusCode` D/R/A/P/X with `criticality`) and `BookFormats` (`code` enum HC/PB/EB) per data-model.md §Codelisten in `db/schema.cds` (namespace `bookshop`)
 - [ ] T006 Define entity `Books` in `db/schema.cds` with all elements per data-model.md: `Books.isbn`, `Books.title`, `Books.subtitle`, `Books.authors`, `Books.publisher`, `Books.genre`, `Books.language`, `Books.releaseDate`, `Books.pages`, `Books.format`, `Books.price`, `Books.currency`, `Books.stock`, `Books.blurb`, `Books.keywords`, `Books.status`, `Books.rejectionReason`, `Books.submittedBy`, `Books.lastEditedBy`, `Books.history`, `Books.orders`, calculated `Books.lowStock` and `Books.isRejected`; include `@assert.unique` on `Books.isbn` and `@assert.range` on `Books.price`, `Books.stock`, `Books.pages`
 - [ ] T007 Define entities `BookAuthors` (`BookAuthors.book`, `BookAuthors.author`, `BookAuthors.position`, unique (book, author)) and `Authors` (`Authors.name`, `Authors.dateOfBirth`, `Authors.dateOfDeath` with `@assert` „Sterbedatum liegt vor Geburtsdatum“, `Authors.nationality`, `Authors.biography`, `Authors.books`) per data-model.md in `db/schema.cds`
 - [ ] T008 Define entities `Genres` (`Genres.name`, `Genres.parent` with `@Core.Immutable`, `Genres.fullName`, `Genres.children`, `Genres.ancestors`, `Genres.editors`, `Genres.books`), `GenreAncestors` (`GenreAncestors.genre`, `GenreAncestors.ancestor`), `EditorGenres` (`EditorGenres.user`, `EditorGenres.genre`, unique (user, genre)) and `Publishers` (`Publishers.name`, unique) per data-model.md in `db/schema.cds`
 - [ ] T009 Define entities `StatusHistory` (`StatusHistory.book`, `StatusHistory.fromStatus`, `StatusHistory.toStatus`, `StatusHistory.changedAt`, `StatusHistory.changedBy`, `StatusHistory.comment`) and `Orders` (`Orders.book`, `Orders.quantity` ≥ 1, `Orders.price`, `Orders.currency`, `Orders.customer`, `Orders.orderedAt`) per data-model.md in `db/schema.cds`; run `cds compile db` without errors
-- [ ] T010 [P] Create minimal reference CSVs (status/format code lists incl. German texts, currencies EUR, languages de/en/sv, genres Belletristik > Krimi > Skandinavien and Sachbuch > Geschichte incl. matching `GenreAncestors`, `EditorGenres` alice/bob/david per contracts/authorization.md) in `db/data/bookshop-BookStatus.csv`, `db/data/bookshop-BookStatus.texts.csv`, `db/data/bookshop-BookFormats.csv`, `db/data/bookshop-Genres.csv`, `db/data/bookshop-GenreAncestors.csv`, `db/data/bookshop-EditorGenres.csv`, `db/data/sap.common-Languages.csv`, `db/data/sap.common-Currencies.csv`
-- [ ] T011 Configure mocked authentication in profile `[development]` with users alice, bob, clara, david, erik, frida, karl and CAP roles per contracts/authorization.md (disable default mock users with `"*": false`), `[production]` auth `xsuaa`, and `cds.fiori.draft_lock_timeout` default in `package.json`
-- [ ] T012 [P] Implement pure date helper `calendar.today(now, timeZone = 'Europe/Berlin')` and `calendar.isDue(releaseDate, now)` (research.md R-07) in `srv/domain/calendar.js` with unit tests in `test/unit/calendar.test.js` (DST boundaries, 23:59/00:00 Berlin vs. UTC)
-- [ ] T013 Implement `lifecycle.recordTransition(tx, bookID, from, to, user, comment)` writing `StatusHistory.changedAt`, `StatusHistory.changedBy` (user ID or `System`) and `StatusHistory.comment` (data-model.md) in `srv/lifecycle.js`
-- [ ] T014 [P] Create German message bundle with all texts from contracts/services.md and overrides `INVALID_FLOW_TRANSITION_SINGLE`, `INVALID_FLOW_TRANSITION_MULTI` („Aktion im aktuellen Status nicht erlaubt“) and `DRAFT_LOCKED_BY_ANOTHER_USER` („Buch wird gerade von {0} bearbeitet“) (research.md R-03, R-05) in `app/_i18n/messages_de.properties` and `app/_i18n/messages.properties`; set default locale `de`
-- [ ] T015 Create test support: `cds.test()` bootstrap (in-memory SQLite), HTTP client per mock user (Basic-Auth), helpers `givenBook(name, {status, genre, releaseDate, …})`, `expectRejected(promise, message)` and injectable clock in `test/support/setup.js`, `test/support/users.js`, `test/support/fixtures.js`
-- [ ] T016 [P] Implement behaviour-coverage report: parse `test/features/*.feature` with `@cucumber/gherkin`, map scenario titles to jest-cucumber results from `test/reports/jest.json`, write `test/reports/behaviour.json` (tag → status), exit ≠ 0 if any scenario is missing, failing or tagged `@wip` (research.md R-15) in `test/behaviour-coverage.js`
-- [ ] T017 Spike (research.md R-04): verify `@restrict where` with nested `exists` path via `Books.genre` → `Genres.ancestors` → `GenreAncestors.ancestor` → `Genres.editors` (`EditorGenres.user = $user`) on `@cap-js/sqlite` with a throwaway service; record result and, if unsupported, the flat fallback view `EditorGenreScopes` decision in `specs/001-book-catalog-approval/research.md` (R-04)
+- [ ] T010 [P] Create minimal reference CSVs (status/format code lists incl. German texts, currencies EUR, languages de/en/sv, genres Belletristik > Krimi > Skandinavien and Sachbuch > Geschichte incl. `GenreAncestors`, `EditorGenres` alice/bob/david per contracts/authorization.md) in `db/data/bookshop-BookStatus.csv`, `db/data/bookshop-BookStatus.texts.csv`, `db/data/bookshop-BookFormats.csv`, `db/data/bookshop-Genres.csv`, `db/data/bookshop-GenreAncestors.csv`, `db/data/bookshop-EditorGenres.csv`, `db/data/sap.common-Languages.csv`, `db/data/sap.common-Currencies.csv`
+- [ ] T011 Configure mocked authentication in profile `[development]` with users alice, bob, clara, david, erik, frida, karl and CAP roles per contracts/authorization.md (disable default mock users with `"*": false`), `[production]` auth `xsuaa`, and `cds.fiori.draft_lock_timeout` in `package.json`
 
-**Checkpoint**: Modell kompiliert, Mock-User melden sich an, `npm test` läuft (noch ohne Szenarien), Coverage-Skript meldet alle Szenarien als offen
+### Geteilte Domänenlogik (rein, ohne `cds`/DB)
+
+- [ ] T012 [P] Implement `calendar.today(now, timeZone = 'Europe/Berlin')` and `calendar.isDue(releaseDate, now)` (research.md R-07) in `srv/domain/calendar.js` with unit tests (DST boundaries, 23:59/00:00 Berlin vs. UTC) in `test/unit/calendar.test.js`
+- [ ] T013 [P] Implement `books.normalizeIsbn()`, `books.validateIsbn()` (data-model.md `Books.isbn`), `books.missingFields(book)` (submission-required fields per data-model.md `Books.title`, `Books.authors`, `Books.publisher`, `Books.genre`, `Books.language`, `Books.releaseDate`, `Books.pages`, `Books.format`, `Books.price`, `Books.currency`, `Books.blurb`; narrowing: `Books.pages` > 0 except format EB), `books.violatesFourEyes(book, user)` (`Books.submittedBy`, `Books.lastEditedBy`) and `books.lockedFieldChanges(book, changes)` (P: only `Books.price`, `Books.currency`, `Books.stock`; X: „Archivierte Bücher können nicht geändert werden“; else „Bibliografische Daten veröffentlichter Bücher sind gesperrt“) in `srv/domain/books.js` with unit tests in `test/unit/books.test.js`
+- [ ] T014 [P] Implement `orders.validateQuantity(quantity)` per data-model.md `Orders.quantity` („Menge muss mindestens 1 sein“) in `srv/domain/orders.js` with unit tests in `test/unit/orders.test.js`
+- [ ] T015 [P] Implement `genres.fullNameOf(parent, name)` and `genres.ancestorRows(genreID, parentAncestors)` for `Genres.fullName` and `GenreAncestors` (data-model.md) in `srv/domain/genres.js` with unit tests in `test/unit/genres.test.js`
+
+### Geteilte Laufzeit-Bausteine
+
+- [ ] T016 Implement `lifecycle.recordTransition(tx, bookID, from, to, user, comment)` (`StatusHistory.changedAt`, `StatusHistory.changedBy` incl. `System`, `StatusHistory.comment`) and `lifecycle.publishDueBooks(now)` (A → P for `Books.releaseDate` ≤ `calendar.today(now)`) in `srv/lifecycle.js`; register `cds.spawn({ every: 5 min, user: cds.User.privileged })` on `served` in `srv/server.js`
+- [ ] T017 [P] Create German message bundle with all texts from contracts/services.md and overrides `INVALID_FLOW_TRANSITION_SINGLE`, `INVALID_FLOW_TRANSITION_MULTI` („Aktion im aktuellen Status nicht erlaubt“), `DRAFT_LOCKED_BY_ANOTHER_USER` („Buch wird gerade von {0} bearbeitet“) (research.md R-03, R-05) in `app/_i18n/messages_de.properties` and `app/_i18n/messages.properties`; default locale `de`
+- [ ] T018 [P] Create shared UI annotations used by all apps: German labels (`@title`) for all entities/elements, `Common.Text`/`TextArrangement` for associations, value lists for `Books.genre`, `Books.publisher`, `Books.language`, `Books.format`, `BookAuthors.author`, `Books.status` with `Criticality` from `BookStatus.criticality`, `Books.lowStock` and `Books.isRejected` criticality, `StatusHistory` line item sorted by `StatusHistory.changedAt` in `app/common.cds`
+
+### Testinfrastruktur & Parallelisierung
+
+- [ ] T019 Create test support: `cds.test()` bootstrap (in-memory SQLite), HTTP client per mock user (Basic-Auth), injectable clock, `expectRejected(promise, message)`, and DB-level fixtures `givenBook(title, {status, genre, releaseDate, stock, submittedBy, lastEditedBy, …})`, `givenOrder(…)`, `givenAuthor(…)` that upsert by title and use the ISBN prefix `979-1` reserved for tests (demo data uses `978`) in `test/support/setup.js`, `test/support/users.js`, `test/support/fixtures.js`; configure jest-cucumber `scenariosMustMatchFeatureFile: false` so tracks can bind subsets of a feature file
+- [ ] T020 [P] Implement behaviour-coverage report: parse `test/features/*.feature` with `@cucumber/gherkin`, map scenario titles to jest-cucumber results from `test/reports/jest.json`, write `test/reports/behaviour.json` (tag → status), exit ≠ 0 if any scenario is missing, failing or tagged `@wip` (research.md R-15) in `test/behaviour-coverage.js`
+- [ ] T021 Spike (research.md R-04): verify `@restrict where` with nested `exists` path via `Books.genre` → `Genres.ancestors` → `GenreAncestors.ancestor` → `Genres.editors` (`EditorGenres.user = $user`) on `@cap-js/sqlite`; if unsupported, add flat view `EditorGenreScopes` to `db/schema.cds`; record result in `specs/001-book-catalog-approval/research.md` (R-04)
+- [ ] T022 Pre-register all 10 apps (shop, editorial, authors, review, sales, orders, admin, genres, publishers, languages) in `package.json` (`sapux` list and `watch-<app>` scripts as fiori-mcp would generate) and create empty service files `srv/catalog-service.cds`, `srv/editorial-service.cds`, `srv/review-service.cds`, `srv/sales-service.cds`, `srv/admin-service.cds` with only `using` + `service … @(requires: '<Role>') {}` so tracks never touch shared files
+- [ ] T023 (Orchestrator) Run `npm test` (unit tests green, all scenarios reported open), commit foundation on `feature/bookshop` and create one git worktree + branch per track with `git worktree add -b <branch> ../bookshop-worktrees/<track> feature/bookshop` and `npm ci` in each worktree (`feature/bookshop-us1-editorial`, `-us2-review`, `-us4-shop`, `-us5-sales`, `-us8-admin`, `-us9-demo`) in `../bookshop-worktrees/`
+
+**Checkpoint (Freigabe für Parallelisierung)**: Modell kompiliert, Mock-User melden sich an, Domänen-Unit-Tests grün, Fixtures setzen jeden Status, Worktrees angelegt
 
 ---
 
-## Phase 3: User Story 1 – Redakteur erfasst Bücher und Autoren und reicht sie ein (Priority: P1) 🎯 MVP
+## Phase 3: Track A – User Story 1: Redakteur erfasst Bücher und Autoren und reicht sie ein (Priority: P1) 🎯 MVP — parallel
 
 **Goal**: Redakteure legen Autoren und Bücher in ihren Genres als Entwurf an, bearbeiten sie mit Sperre und reichen vollständige Entwürfe ein.
 
-**Independent Test**: `@EDIT-001` … `@EDIT-013` in `test/features/buch-erfassung.feature` grün; manuell Quickstart-Szenarien 3 und 4.
+**Independent Test**: `@EDIT-001` … `@EDIT-013` in `test/features/buch-erfassung.feature` grün; Quickstart-Szenarien 3 und 4.
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T018 [US1] Write step definitions for all scenarios of `test/features/buch-erfassung.feature` (`@EDIT-001`–`@EDIT-013`) against `EditorialService` in `test/steps/buch-erfassung.steps.js`; run and confirm they fail
-- [ ] T019 [P] [US1] Write unit tests for ISBN normalization/check digit (`12345`, `978-3-16-148410-1`, valid ISBN with hyphens/spaces) and `missingFields` (pages > 0 unless format EB) in `test/unit/books.test.js`
+- [ ] T024 [US1] Write step definitions for `@EDIT-001`–`@EDIT-013` against `EditorialService` (Givens via fixtures) in `test/steps/buch-erfassung.steps.js`; confirm they fail
 
 ### Implementation for User Story 1
 
-- [ ] T020 [P] [US1] Implement pure domain functions `books.normalizeIsbn()`, `books.validateIsbn()` (data-model.md `Books.isbn`), `books.missingFields(book)` (submission-required fields per data-model.md `Books.title`, `Books.authors`, `Books.publisher`, `Books.genre`, `Books.language`, `Books.releaseDate`, `Books.pages`, `Books.format`, `Books.price`, `Books.currency`, `Books.blurb`; narrowing: `Books.pages` > 0 except format EB) in `srv/domain/books.js`
-- [ ] T021 [US1] Define `EditorialService` (`@requires: 'Editor'`) with draft-enabled `Books` (incl. `authors` ordered by `BookAuthors.position`, read-only `history`), draft-enabled `Authors`, scoped `Genres` value help, read-only `Publishers`, `Languages`, `BookFormats`, `Currencies`; `@restrict` genre scope per spike result (T017) and element `isMine` (contracts/services.md) in `srv/editorial-service.cds`
-- [ ] T022 [US1] Annotate `EditorialService.Books` with `@flow.status: status` and action `submit` `@from: #Draft @to: #InReview`; `@Capabilities.DeleteRestrictions.Deletable: false` in `srv/flows.cds`
-- [ ] T023 [US1] Implement handlers in `srv/editorial-service.js`: before `SAVE` normalize/validate `Books.isbn`, set `Books.lastEditedBy`, reject genre outside scope („Keine Berechtigung für dieses Genre“); before `EDIT`/`UPDATE` reject non-draft („Nur Entwürfe können bearbeitet werden“); before `submit` reject `missingFields` („Pflichtfeld fehlt: <Feld>“); after `submit` set `Books.submittedBy`, clear `Books.rejectionReason`, call `lifecycle.recordTransition`; before `DELETE` on `Books` reject („Bücher können nicht gelöscht werden“); before `DELETE` on `Authors` with assigned `Authors.books` reject („Autor ist Büchern zugeordnet“)
-- [ ] T024 [US1] Verify draft lock message for `@EDIT-013` (david opens draft locked by alice) uses override from `app/_i18n/messages_de.properties`; adjust `{0}` placeholder mapping if the runtime passes a different argument
-- [ ] T025 [US1] Generate Fiori Elements V4 List Report/Object Page app `editorial` on `EditorialService.Books` via fiori-mcp `generate_fiori_app_cap` in `app/editorial/`; add UI annotations (LineItem, SelectionFields, HeaderInfo, Facets „Metadaten“, „Autoren“, „Statushistorie“, `submit` action button) in `app/editorial/annotations.cds`
-- [ ] T026 [P] [US1] Generate Fiori Elements V4 app `authors` on `EditorialService.Authors` via fiori-mcp in `app/authors/` with UI annotations in `app/authors/annotations.cds`
-- [ ] T027 [US1] Run `test/steps/buch-erfassung.steps.js` until all `@EDIT-*` scenarios pass, then remove `@wip` from `test/features/buch-erfassung.feature`
+- [ ] T025 [US1] Define `EditorialService` with draft-enabled `Books` (incl. `authors` ordered by `BookAuthors.position`, read-only `history`), draft-enabled `Authors`, scoped `Genres` value help, read-only `Publishers`, `Languages`, `BookFormats`, `Currencies`; `@restrict` genre scope per T021 result; element `isMine`; `@flow.status: status` with `submit` `@from: #Draft @to: #InReview`; `@Capabilities.DeleteRestrictions.Deletable: false` on `Books` (contracts/services.md) in `srv/editorial-service.cds`
+- [ ] T026 [US1] Implement handlers in `srv/editorial-service.js`: before `SAVE` normalize/validate `Books.isbn`, set `Books.lastEditedBy`, reject genre outside scope („Keine Berechtigung für dieses Genre“); before `EDIT`/`UPDATE` reject non-draft („Nur Entwürfe können bearbeitet werden“, published books via `books.lockedFieldChanges`); before `submit` reject `books.missingFields` („Pflichtfeld fehlt: <Feld>“); after `submit` set `Books.submittedBy`, clear `Books.rejectionReason`, `lifecycle.recordTransition`; before `DELETE` on `Books` („Bücher können nicht gelöscht werden“) and on `Authors` with assigned `Authors.books` („Autor ist Büchern zugeordnet“)
+- [ ] T027 [US1] Verify draft-lock message for `@EDIT-013` uses the override from `app/_i18n/messages_de.properties`; if the placeholder argument differs, report to orchestrator (shared file) and test against the delivered text in `test/steps/buch-erfassung.steps.js`
+- [ ] T028 [US1] Generate LROP app `editorial` on `EditorialService.Books` via fiori-mcp in `app/editorial/`; in `app/editorial/annotations.cds` add LineItem, SelectionFields, HeaderInfo, Facets „Metadaten“, „Autoren“, „Statushistorie“, `submit` button, start-list defaults (FR-030: `status_code = 'D'`, `isMine = true` via `Common.FilterDefaultValue`) and rejected marker on `Books.isRejected`
+- [ ] T029 [P] [US1] Generate LROP app `authors` on `EditorialService.Authors` via fiori-mcp in `app/authors/` with annotations in `app/authors/annotations.cds`
+- [ ] T030 [US1] Make all `@EDIT-*` scenarios pass in `test/steps/buch-erfassung.steps.js`, run ui5 linter for `app/editorial/` and `app/authors/`, remove `@wip` from `test/features/buch-erfassung.feature`
 
-**Checkpoint**: Redakteure können Bücher anlegen, bearbeiten und einreichen
+**Checkpoint**: Track A merge-bereit
 
 ---
 
-## Phase 4: User Story 2 – Lektor prüft Bücher nach dem Vier-Augen-Prinzip (Priority: P1)
+## Phase 4: Track B – User Story 2: Lektor prüft Bücher nach dem Vier-Augen-Prinzip (Priority: P1) — parallel
 
 **Goal**: Lektoren sehen alle Bücher in Prüfung, geben frei oder weisen mit Begründung zurück; eigene Bücher können nicht freigegeben werden.
 
-**Independent Test**: `@REVIEW-001` … `@REVIEW-010` in `test/features/redaktionelle-pruefung.feature` grün; Quickstart-Szenarien 5 und 6.
+**Independent Test**: `@REVIEW-001` … `@REVIEW-010` außer `@REVIEW-005` grün; Quickstart-Szenarien 5 und 6.
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T028 [US2] Write step definitions for `@REVIEW-001`–`@REVIEW-010` against `ReviewService` (and `EditorialService` for `@REVIEW-005`) in `test/steps/redaktionelle-pruefung.steps.js`; confirm they fail
-- [ ] T029 [P] [US2] Write unit tests for `books.violatesFourEyes(book, user)` in `test/unit/books.test.js`
+- [ ] T031 [US2] Write step definitions for `@REVIEW-001`–`@REVIEW-010` except `@REVIEW-005` against `ReviewService` (Givens via fixtures with `Books.submittedBy`/`Books.lastEditedBy`) in `test/steps/redaktionelle-pruefung.steps.js`; confirm they fail
 
 ### Implementation for User Story 2
 
-- [ ] T030 [P] [US2] Implement `books.violatesFourEyes(book, user)` using `Books.submittedBy` and `Books.lastEditedBy` (data-model.md) in `srv/domain/books.js`
-- [ ] T031 [US2] Define `ReviewService` (`@requires: 'Reviewer'`) with read-only `Books where status.code = 'R'` incl. `authors`, `history`, calculated `canApprove` (research.md R-09) in `srv/review-service.cds`
-- [ ] T032 [US2] Annotate `ReviewService.Books` with `@flow.status`, `approve` `@from: #InReview @to: #Approved` plus `@Core.OperationAvailable: (:in.canApprove)`, `reject(reason)` `@from: #InReview @to: #Draft` in `srv/flows.cds`
-- [ ] T033 [US2] Implement handlers in `srv/review-service.js`: before `approve` reject four-eyes violation („Vier-Augen-Prinzip: eigene Bücher können nicht freigegeben werden“); before `reject` require `reason` („Begründung erforderlich“); after `reject` set `Books.rejectionReason` and record transition with `StatusHistory.comment`; after `approve` record transition; reject all writes on `Books` („Keine Berechtigung“)
-- [ ] T034 [US2] Generate Fiori Elements V4 app `review` on `ReviewService.Books` via fiori-mcp in `app/review/` with UI annotations (actions `approve`, `reject` with parameter dialog, Facets „Metadaten“, „Autoren“, „Statushistorie“) in `app/review/annotations.cds`
-- [ ] T035 [US2] Run `test/steps/redaktionelle-pruefung.steps.js` until all `@REVIEW-*` scenarios pass, then remove `@wip` from `test/features/redaktionelle-pruefung.feature`
+- [ ] T032 [US2] Define `ReviewService` with read-only `Books where status.code = 'R'` incl. `authors`, `history`, calculated `canApprove` (research.md R-09); `@flow.status`, `approve` `@from: #InReview @to: #Approved` with `@Core.OperationAvailable: (:in.canApprove)`, `reject(reason)` `@from: #InReview @to: #Draft` in `srv/review-service.cds`
+- [ ] T033 [US2] Implement handlers in `srv/review-service.js`: before `approve` reject `books.violatesFourEyes` („Vier-Augen-Prinzip: eigene Bücher können nicht freigegeben werden“); before `reject` require `reason` („Begründung erforderlich“); after `reject` set `Books.rejectionReason` and record transition with `StatusHistory.comment`; after `approve` record transition and call `lifecycle.publishDueBooks(now)` (`@LIFE-003`); reject writes on `Books` („Keine Berechtigung“)
+- [ ] T034 [US2] Generate LROP app `review` on `ReviewService.Books` via fiori-mcp in `app/review/` with annotations (actions `approve`, `reject` with parameter dialog, Facets „Metadaten“, „Autoren“, „Statushistorie“) in `app/review/annotations.cds`
+- [ ] T035 [US2] Make the track's `@REVIEW-*` scenarios pass in `test/steps/redaktionelle-pruefung.steps.js`, run ui5 linter for `app/review/` (keep `@wip` until `@REVIEW-005` is done in T068)
 
-**Checkpoint**: Einreichen → Freigeben/Zurückweisen funktioniert Ende-zu-Ende
+**Checkpoint**: Track B merge-bereit
 
 ---
 
-## Phase 5: User Story 3 – Lebenszyklus und Statushistorie (Priority: P1)
+## Phase 5: Track C – User Story 4: Kunde sucht und bestellt Bücher (Priority: P2) — parallel
 
-**Goal**: Automatische Veröffentlichung am Erscheinungsdatum, Feldsperren nach Status, Archivierung, Löschverbot, chronologische Historie.
+**Goal**: Kunden sehen nur veröffentlichte Bücher, suchen/filtern und bestellen; Bestand wird korrekt reduziert.
+
+**Independent Test**: `@SHOP-001` … `@SHOP-009` grün; Quickstart-Szenario 1.
+
+### Tests for User Story 4 ⚠️
+
+- [ ] T036 [US4] Write step definitions for `@SHOP-001`–`@SHOP-009` (parallel orders for `@SHOP-009` via `Promise.all`) in `test/steps/katalog-und-bestellung.steps.js`; confirm they fail
+
+### Implementation for User Story 4
+
+- [ ] T037 [US4] Define `CatalogService` with read-only `Books where status.code = 'P'` (without internal fields), `genreScope` association on `GenreAncestors`, `@cds.search` on `Books.title`, `Books.subtitle`, `Books.keywords` and author names, read-only value-help entities, `@flow.status` and `order(quantity: Integer)` `@from: #Published` in `srv/catalog-service.cds`
+- [ ] T038 [US4] Implement `order` handler in `srv/catalog-service.js`: `orders.validateQuantity`, atomic `UPDATE … SET stock = stock - :q WHERE ID = :id AND stock >= :q` on `Books.stock` („Nicht genügend Bestand“ if 0 rows), insert `Orders` with `Orders.price`, `Orders.currency` copied from book, `Orders.customer`, `Orders.orderedAt` (data-model.md)
+- [ ] T039 [US4] Generate LROP app `shop` on `CatalogService.Books` via fiori-mcp in `app/shop/`; in `app/shop/annotations.cds` SelectionFields genre (`genreScope/ancestor_ID`), author (`authors/author_ID`), language, price (range), format and `order` action with quantity dialog; if FE does not offer the 1:n genre filter, implement the before-`READ` fallback (research.md R-06) in `srv/catalog-service.js`
+- [ ] T040 [US4] Make all `@SHOP-*` scenarios pass, run ui5 linter for `app/shop/`, remove `@wip` from `test/features/katalog-und-bestellung.feature`
+
+**Checkpoint**: Track C merge-bereit
+
+---
+
+## Phase 6: Track D – User Story 5: Vertrieb pflegt Preise und Bestand und sieht Bestellungen (Priority: P2) — parallel
+
+**Goal**: Vertrieb ändert Preis/Bestand veröffentlichter Bücher und sieht alle Bestellungen.
+
+**Independent Test**: `@SALES-001` … `@SALES-007` grün (Bestellungen via `givenOrder`); Quickstart-Szenario 7.
+
+### Tests for User Story 5 ⚠️
+
+- [ ] T041 [US5] Write step definitions for `@SALES-001`–`@SALES-007` in `test/steps/vertrieb.steps.js`; confirm they fail
+
+### Implementation for User Story 5
+
+- [ ] T042 [US5] Define `SalesService` with draft-enabled `Books where status.code in ('P','X')` (all fields `@readonly` except `Books.price`, `Books.currency`, `Books.stock`), association `orders`, read-only `Orders` in `srv/sales-service.cds`
+- [ ] T043 [US5] Implement handlers in `srv/sales-service.js`: before `UPDATE`/`SAVE` reject via `books.lockedFieldChanges` and range violations on `Books.price`/`Books.stock` with the messages of `@SALES-004`; before `DELETE` („Bücher können nicht gelöscht werden“)
+- [ ] T044 [US5] Generate LROP app `sales` on `SalesService.Books` via fiori-mcp in `app/sales/`; in `app/sales/annotations.cds` Facets „Metadaten“, „Autoren“, „Statushistorie“, „Bestellungen“, editable price/stock, low-stock indicator on `Books.lowStock`, default `UI.SelectionVariant` stock > 0 (FR-030)
+- [ ] T045 [P] [US5] Generate LROP app `orders` on `SalesService.Orders` via fiori-mcp in `app/orders/` with annotations (book, quantity, price, customer, time) in `app/orders/annotations.cds` (`@SALES-006`)
+- [ ] T046 [US5] Make all `@SALES-*` scenarios pass, run ui5 linter for `app/sales/` and `app/orders/`, remove `@wip` from `test/features/vertrieb.feature`
+
+**Checkpoint**: Track D merge-bereit
+
+---
+
+## Phase 7: Track E – User Story 8: Administrator pflegt Stammdaten, Genre-Zuordnungen und archiviert (Priority: P3) — parallel
+
+**Goal**: Admin sieht alle Bücher, archiviert, pflegt Genres (hierarchisch, mit Redakteur-Zuordnungen), Verlage und Sprachen; verwendete Stammdaten sind löschgeschützt.
+
+**Independent Test**: `@ADMIN-001`, `@ADMIN-002`, `@ADMIN-003`, `@ADMIN-006` grün; Archivieren manuell (Quickstart 8).
+
+### Tests for User Story 8 ⚠️
+
+- [ ] T047 [US8] Write step definitions for `@ADMIN-001`, `@ADMIN-002`, `@ADMIN-003`, `@ADMIN-006` against `AdminService` in `test/steps/administration.steps.js`; confirm they fail
+
+### Implementation for User Story 8
+
+- [ ] T048 [US8] Define `AdminService` with read-only `Books` (all status, `history`), `@flow.status` + `archive` `@from: #Published @to: #Archived`; draft-enabled `Genres` with composition `editors` (`EditorGenres.user`, `EditorGenres.genre`); CRUD `Publishers`, `Languages` in `srv/admin-service.cds`
+- [ ] T049 [US8] Implement handlers in `srv/admin-service.js`: after `archive` record transition; before `UPDATE`/`DELETE` on `Books` reject via `books.lockedFieldChanges` / „Bücher können nicht gelöscht werden“; after `CREATE` of `Genres` set `Genres.fullName` and insert `GenreAncestors` via `srv/domain/genres.js`; before `DELETE` reject used `Genres.books` („Genre wird noch verwendet“), used `Publishers`/`Languages`
+- [ ] T050 [US8] Generate LROP app `admin` on `AdminService.Books` via fiori-mcp in `app/admin/` with annotations (`archive` action, unfiltered start list „Alle Bücher“, status criticality, low-stock indicator) in `app/admin/annotations.cds`
+- [ ] T051 [P] [US8] Generate LROP app `genres` on `AdminService.Genres` (Object Page table `editors`) via fiori-mcp in `app/genres/` with annotations in `app/genres/annotations.cds`
+- [ ] T052 [P] [US8] Generate LROP apps `publishers` and `languages` on `AdminService.Publishers`/`AdminService.Languages` via fiori-mcp in `app/publishers/` and `app/languages/` with annotations in their `annotations.cds`
+- [ ] T053 [US8] Make the track's `@ADMIN-*` scenarios pass, run ui5 linter for `app/admin/`, `app/genres/`, `app/publishers/`, `app/languages/` (keep `@wip` until T069)
+
+**Checkpoint**: Track E merge-bereit
+
+---
+
+## Phase 8: Track F – User Story 9: Demo-Benutzer und Beispieldaten (Priority: P2) — parallel
+
+**Goal**: Realistische Beispieldaten und lokale Launchpad-Sandbox.
+
+**Independent Test**: `@DEMO-001` … `@DEMO-003` grün.
+
+### Tests for User Story 9 ⚠️
+
+- [ ] T054 [US9] Write step definitions for `@DEMO-001`–`@DEMO-003` (mock-user config, sample-data counts via DB) in `test/steps/demo.steps.js`; confirm they fail
+
+### Implementation for User Story 9
+
+- [ ] T055 [P] [US9] Extend genre hierarchy (≥ 3 levels) with consistent `Genres.fullName` and `GenreAncestors` closure rows in `db/data/bookshop-Genres.csv` and `db/data/bookshop-GenreAncestors.csv`
+- [ ] T056 [P] [US9] Create ≥ 15 authors (incl. „Lena Berg“) with valid `Authors.dateOfBirth`/`Authors.dateOfDeath` in `db/data/bookshop-Authors.csv` and publishers (`Publishers.name`) in `db/data/bookshop-Publishers.csv`
+- [ ] T057 [US9] Create ≥ 30 books in all 5 status with valid `Books.isbn` (prefix 978), `BookAuthors.position` (≥ 1 multi-author book), special cases from data-model.md §Beispieldaten (future-dated approved book, rejected book with `Books.rejectionReason`, published book with `Books.stock` ≤ 5, book in review with `Books.submittedBy = david`) and matching `StatusHistory` rows in `db/data/bookshop-Books.csv`, `db/data/bookshop-BookAuthors.csv`, `db/data/bookshop-StatusHistory.csv`
+- [ ] T058 [P] [US9] Create sample orders for published books in `db/data/bookshop-Orders.csv`
+- [ ] T059 [US9] Create local Fiori launchpad sandbox with one tile per app (shop, editorial, authors, review, sales, orders, admin, genres, publishers, languages) in `app/launchpage.html`
+- [ ] T060 [US9] Make `@DEMO-001`–`@DEMO-003` pass in `test/steps/demo.steps.js` (keep `@wip` until `@DEMO-004` in T070)
+
+**Checkpoint**: Track F merge-bereit
+
+---
+
+## Phase 9: Integration – Merge der Tracks — sequenziell
+
+**Purpose**: Tracks zusammenführen, Gesamtsystem lauffähig
+
+- [ ] T061 (Orchestrator) Merge each finished track branch into `feature/bookshop` as soon as its Definition of Done is met (order = completion order, rebase remaining tracks afterwards); after the last merge remove the worktrees in `../bookshop-worktrees/` and delete the track branches
+- [ ] T062 Run full `npm test` and `cds watch` smoke test with each mock user against `app/launchpage.html`; fix integration defects in the owning files
+
+---
+
+## Phase 10: User Story 3 – Lebenszyklus und Statushistorie (Priority: P1) — sequenziell, service-übergreifend
+
+**Goal**: Automatische Veröffentlichung, Feldsperren über alle Services, Archivierung, Löschverbot, chronologische Historie.
 
 **Independent Test**: `@LIFE-001` … `@LIFE-009` in `test/features/lebenszyklus.feature` grün.
 
-### Tests for User Story 3 ⚠️
-
-- [ ] T036 [US3] Write step definitions for `@LIFE-001`–`@LIFE-009` (inject clock for `@LIFE-002`) in `test/steps/lebenszyklus.steps.js`; confirm they fail
-
-### Implementation for User Story 3
-
-- [ ] T037 [US3] Implement `lifecycle.publishDueBooks(now)` (A → P for `Books.releaseDate` ≤ `calendar.today(now)`, history with `System`) and register `cds.spawn({ every: 5 min, user: cds.User.privileged })` on `cds.on('served')` in `srv/lifecycle.js` and `srv/server.js`
-- [ ] T038 [US3] Call `lifecycle.publishDueBooks(new Date())` after `approve` for immediate publication (`@LIFE-003`) in `srv/review-service.js`
-- [ ] T039 [P] [US3] Implement `books.lockedFieldChanges(book, changes)` returning the rejection message per status (P: only `Books.price`, `Books.currency`, `Books.stock` changeable; X: „Archivierte Bücher können nicht geändert werden“; else „Bibliografische Daten veröffentlichter Bücher sind gesperrt“) in `srv/domain/books.js` with unit tests in `test/unit/books.test.js`
-- [ ] T040 [US3] Define `AdminService` (`@requires: 'Admin'`) with read-only `Books` (all status, incl. `history`), `@flow.status` and action `archive` `@from: #Published @to: #Archived` in `srv/admin-service.cds` and `srv/flows.cds`
-- [ ] T041 [US3] Implement handlers in `srv/admin-service.js`: after `archive` record transition; before `UPDATE`/`DELETE` on `Books` reject via `books.lockedFieldChanges` / „Bücher können nicht gelöscht werden“; apply the same `lockedFieldChanges` check to `EditorialService` `EDIT` of published books in `srv/editorial-service.js`
-- [ ] T042 [US3] Generate Fiori Elements V4 app `admin` on `AdminService.Books` via fiori-mcp in `app/admin/` with UI annotations (action `archive`, Facets incl. „Statushistorie“ sorted by `StatusHistory.changedAt`) in `app/admin/annotations.cds`
-- [ ] T043 [US3] Run `test/steps/lebenszyklus.steps.js` until all `@LIFE-*` scenarios pass (incl. `@LIFE-001`, `@LIFE-004` for erik once US5 exists – mark dependency in step file if run earlier), then remove `@wip` from `test/features/lebenszyklus.feature`
-
-**Checkpoint**: Vollständiger Lebenszyklus D → R → A → P → X mit Historie
+- [ ] T063 [US3] Write step definitions for `@LIFE-001`–`@LIFE-009` (clock injection for `@LIFE-002`; alice/erik/frida via their services for `@LIFE-004`, `@LIFE-009`) in `test/steps/lebenszyklus.steps.js`; confirm failing ones
+- [ ] T064 [US3] Fix gaps found by T063 in the owning files (`srv/lifecycle.js`, `srv/server.js`, `srv/*-service.js`) and make all `@LIFE-*` scenarios pass; remove `@wip` from `test/features/lebenszyklus.feature`
 
 ---
 
-## Phase 6: User Story 7 – Serverseitige Durchsetzung der Berechtigungen (Priority: P1)
+## Phase 11: User Story 7 – Serverseitige Durchsetzung der Berechtigungen (Priority: P1) — sequenziell, service-übergreifend
 
 **Goal**: Rollen-, Status- und Genre-Regeln greifen auch bei direkten Aufrufen; Sichtbarkeit je Rolle (FR-028a).
 
 **Independent Test**: `@AUTH-001` … `@AUTH-005` in `test/features/berechtigungen.feature` grün.
 
-### Tests for User Story 7 ⚠️
-
-- [ ] T044 [US7] Write step definitions for `@AUTH-001`–`@AUTH-005` (direct OData calls per user, verify unchanged data and `StatusHistory`) in `test/steps/berechtigungen.steps.js`; confirm they fail
-
-### Implementation for User Story 7
-
-- [ ] T045 [US7] Review and complete `@requires`/`@restrict` of all services against the visibility and action matrices in contracts/authorization.md (anonymous → 401, not visible → 404 „Buch nicht gefunden“) in `srv/catalog-service.cds`, `srv/editorial-service.cds`, `srv/review-service.cds`, `srv/sales-service.cds`, `srv/admin-service.cds` (create minimal `CatalogService`/`SalesService` stubs with their `Books` projections if US4/US5 are not yet implemented)
-- [ ] T046 [US7] Ensure rejected calls leave data and history unchanged (no partial writes in `order`, `submit`, `approve`, `archive` handlers) in `srv/*-service.js`
-- [ ] T047 [US7] Run `test/steps/berechtigungen.steps.js` until all `@AUTH-*` scenarios pass, then remove `@wip` from `test/features/berechtigungen.feature`
-
-**Checkpoint**: Alle P1-Stories fertig – MVP vorführbar (Redaktion + Lektorat + Admin-Archiv)
+- [ ] T065 [US7] Write step definitions for `@AUTH-001`–`@AUTH-005` (direct OData calls per user; verify unchanged data and `StatusHistory`) in `test/steps/berechtigungen.steps.js`; confirm failing ones
+- [ ] T066 [US7] Align `@requires`/`@restrict` of all services with the matrices in contracts/authorization.md (anonymous → 401, not visible → 404 „Buch nicht gefunden“) in `srv/catalog-service.cds`, `srv/editorial-service.cds`, `srv/review-service.cds`, `srv/sales-service.cds`, `srv/admin-service.cds`; make all `@AUTH-*` scenarios pass; remove `@wip` from `test/features/berechtigungen.feature`
 
 ---
 
-## Phase 7: User Story 4 – Kunde sucht und bestellt Bücher (Priority: P2)
+## Phase 12: User Story 6 – Rollenspezifische Arbeitslisten und Detailansicht (Priority: P2) — sequenziell, app-übergreifend
 
-**Goal**: Kunden sehen nur veröffentlichte Bücher, suchen/filtern und bestellen; Bestand wird korrekt reduziert.
+**Goal**: Startlisten, Statusfarben, Markierungen, Detailabschnitte und Aktionen nur bei Erlaubnis – über alle Apps konsistent.
 
-**Independent Test**: `@SHOP-001` … `@SHOP-009` in `test/features/katalog-und-bestellung.feature` grün; Quickstart-Szenario 1.
+**Independent Test**: `@LIST-001` … `@LIST-007` grün; visuelle Prüfung per Playwright-MCP.
 
-### Tests for User Story 4 ⚠️
-
-- [ ] T048 [US4] Write step definitions for `@SHOP-001`–`@SHOP-009` (parallel orders for `@SHOP-009` via `Promise.all`) in `test/steps/katalog-und-bestellung.steps.js`; confirm they fail
-- [ ] T049 [P] [US4] Write unit tests for `orders.validateQuantity()` in `test/unit/orders.test.js`
-
-### Implementation for User Story 4
-
-- [ ] T050 [P] [US4] Implement `orders.validateQuantity(quantity)` per data-model.md `Orders.quantity` („Menge muss mindestens 1 sein“) in `srv/domain/orders.js`
-- [ ] T051 [US4] Define `CatalogService` (`@requires: 'Customer'`) with read-only `Books where status.code = 'P'` (without internal fields), `genreScope` association on `GenreAncestors` for subgenre filtering, `@cds.search` on `Books.title`, `Books.subtitle`, `Books.keywords` and author names, read-only value-help entities in `srv/catalog-service.cds`
-- [ ] T052 [US4] Annotate `CatalogService.Books` with `@flow.status` and action `order(quantity: Integer)` `@from: #Published` in `srv/flows.cds`
-- [ ] T053 [US4] Implement `order` handler in `srv/catalog-service.js`: validate quantity, atomic `UPDATE Books SET stock = stock - :q WHERE ID = :id AND stock >= :q` on `Books.stock` („Nicht genügend Bestand“ if 0 rows), insert `Orders` with `Orders.price`, `Orders.currency` copied from book, `Orders.customer = $user`, `Orders.orderedAt = now` (data-model.md)
-- [ ] T054 [US4] Generate Fiori Elements V4 app `shop` on `CatalogService.Books` via fiori-mcp in `app/shop/`; annotations in `app/shop/annotations.cds`: SelectionFields genre (`genreScope/ancestor_ID`), author (`authors/author_ID`), language, price (range), format; `order` action with quantity dialog; if the 1:n genre filter is not offered by FE, implement the before-`READ` fallback from research.md R-06 in `srv/catalog-service.js`
-- [ ] T055 [US4] Run `test/steps/katalog-und-bestellung.steps.js` until all `@SHOP-*` scenarios pass, then remove `@wip` from `test/features/katalog-und-bestellung.feature`
-
-**Checkpoint**: Kunden-Shop funktioniert unabhängig von den internen Apps
+- [ ] T067 [US6] Write step definitions for `@LIST-001`–`@LIST-007` verifying `$metadata` annotations (`Common.FilterDefaultValue`, `UI.SelectionVariant`, `Criticality`, `UI.Facets`, `Core.OperationAvailable`) plus per-user data (`isMine`, `Books.isRejected`, `Books.lowStock`, `canApprove`) in `test/steps/arbeitslisten.steps.js`; fix deviations in `app/*/annotations.cds` or `app/common.cds`; verify UI once via Playwright-MCP; remove `@wip` from `test/features/arbeitslisten.feature`
 
 ---
 
-## Phase 8: User Story 5 – Vertrieb pflegt Preise und Bestand und sieht Bestellungen (Priority: P2)
+## Phase 13: Service-übergreifende Restszenarien — sequenziell
 
-**Goal**: Vertrieb ändert Preis/Bestand veröffentlichter Bücher und sieht alle Bestellungen.
+**Purpose**: Szenarien, die in den Tracks bewusst ausgelassen wurden
 
-**Independent Test**: `@SALES-001` … `@SALES-007` in `test/features/vertrieb.feature` grün; Quickstart-Szenario 7.
-
-### Tests for User Story 5 ⚠️
-
-- [ ] T056 [US5] Write step definitions for `@SALES-001`–`@SALES-007` in `test/steps/vertrieb.steps.js`; confirm they fail
-
-### Implementation for User Story 5
-
-- [ ] T057 [US5] Define `SalesService` (`@requires: 'Sales'`) with draft-enabled `Books where status.code in ('P','X')` (all fields `@readonly` except `Books.price`, `Books.currency`, `Books.stock`), association `orders`, read-only `Orders` in `srv/sales-service.cds`
-- [ ] T058 [US5] Implement handlers in `srv/sales-service.js`: before `UPDATE`/`SAVE` reject via `books.lockedFieldChanges` and range violations on `Books.price`/`Books.stock` with messages from `@SALES-004`; before `DELETE` reject („Bücher können nicht gelöscht werden“)
-- [ ] T059 [US5] Generate Fiori Elements V4 app `sales` on `SalesService.Books` via fiori-mcp in `app/sales/` with annotations (Facets „Metadaten“, „Autoren“, „Statushistorie“, „Bestellungen“; editable price/stock) in `app/sales/annotations.cds`; add list page for `SalesService.Orders` as second List Report route or Object Page table per fiori-mcp functionality
-- [ ] T060 [US5] Run `test/steps/vertrieb.steps.js` until all `@SALES-*` scenarios pass, then remove `@wip` from `test/features/vertrieb.feature`
-
-**Checkpoint**: Vertrieb arbeitsfähig; Preisänderungen wirken nicht auf Bestellungen
+- [ ] T068 [US2] Add `@REVIEW-005` (alice sees rejection reason in `EditorialService`) to `test/steps/redaktionelle-pruefung.steps.js`, make it pass, remove `@wip` from `test/features/redaktionelle-pruefung.feature`
+- [ ] T069 [US8] Add `@ADMIN-004`, `@ADMIN-005` (assignment effect in `EditorialService`) and `@ADMIN-007` (alice deletes author) to `test/steps/administration.steps.js`, make them pass, remove `@wip` from `test/features/administration.feature`
+- [ ] T070 [US9] Add `@DEMO-004` (full run-through alice → clara → alice → clara → karl) to `test/steps/demo.steps.js`, make it pass, remove `@wip` from `test/features/demo.feature`
 
 ---
 
-## Phase 9: User Story 6 – Rollenspezifische Arbeitslisten und Detailansicht (Priority: P2)
+## Phase 14: Polish, BTP-Readiness & Quality Gates — sequenziell
 
-**Goal**: Startlisten mit Standardfilter, Statusfarben, Markierungen, Detailabschnitte und Aktionen nur bei Erlaubnis.
-
-**Independent Test**: `@LIST-001` … `@LIST-007` in `test/features/arbeitslisten.feature` grün (Service-Level über `$metadata`-Annotationen und Daten); visuelle Prüfung per Playwright-MCP.
-
-### Tests for User Story 6 ⚠️
-
-- [ ] T061 [US6] Write step definitions for `@LIST-001`–`@LIST-007` verifying annotations from `$metadata` (`Common.FilterDefaultValue`, `UI.SelectionVariant`, `Criticality`, `UI.Facets`, `Core.OperationAvailable`) combined with per-user data (`isMine`, `isRejected`, `lowStock`, `canApprove`) in `test/steps/arbeitslisten.steps.js`; confirm they fail
-
-### Implementation for User Story 6
-
-- [ ] T062 [P] [US6] Add start-list defaults (FR-030): editorial `status_code = 'D'` + `isMine = true`; review (service filter); sales default `UI.SelectionVariant` stock > 0; admin unfiltered; shop (service filter) in `app/editorial/annotations.cds`, `app/sales/annotations.cds`, `app/admin/annotations.cds`
-- [ ] T063 [P] [US6] Add status criticality (`BookStatus.criticality` per data-model.md §Codelisten) to status columns/header in all book apps and rejected marker on `Books.isRejected` in `app/editorial/annotations.cds`, `app/review/annotations.cds`, `app/sales/annotations.cds`, `app/admin/annotations.cds`
-- [ ] T064 [P] [US6] Add low-stock indicator on `Books.lowStock` (data-model.md) with criticality in `app/sales/annotations.cds` and `app/admin/annotations.cds`
-- [ ] T065 [US6] Verify facets per app (Bestellungen only in sales) and action availability for `@LIST-006` examples; fix annotations in `app/*/annotations.cds`
-- [ ] T066 [US6] Run `test/steps/arbeitslisten.steps.js` until all `@LIST-*` scenarios pass, verify UI once via Playwright-MCP, then remove `@wip` from `test/features/arbeitslisten.feature`
-
-**Checkpoint**: Jede Rolle findet ihre Aufgaben ohne manuelles Filtern (SC-004)
-
----
-
-## Phase 10: User Story 9 – Demo-Benutzer und Beispieldaten (Priority: P2)
-
-**Goal**: Realistische Beispieldaten und Demo-Benutzer für die Vorführung, lokale Launchpad-Sandbox.
-
-**Independent Test**: `@DEMO-001` … `@DEMO-004` in `test/features/demo.feature` grün; Quickstart-Szenario 9 in < 5 Minuten.
-
-### Tests for User Story 9 ⚠️
-
-- [ ] T067 [US9] Write step definitions for `@DEMO-001`–`@DEMO-004` (read mock-user config, count sample data, full run-through) in `test/steps/demo.steps.js`; confirm they fail
-
-### Implementation for User Story 9
-
-- [ ] T068 [P] [US9] Extend genre hierarchy (≥ 3 levels) with consistent `Genres.fullName` and `GenreAncestors` closure rows in `db/data/bookshop-Genres.csv` and `db/data/bookshop-GenreAncestors.csv`
-- [ ] T069 [P] [US9] Create ≥ 15 authors (incl. „Lena Berg“) with valid `Authors.dateOfBirth`/`Authors.dateOfDeath` in `db/data/bookshop-Authors.csv` and publishers in `db/data/bookshop-Publishers.csv`
-- [ ] T070 [US9] Create ≥ 30 books in all 5 status with valid `Books.isbn` check digits, `BookAuthors.position` (≥ 1 multi-author book), special cases from data-model.md §Beispieldaten (future-dated approved book, rejected book with `Books.rejectionReason`, published book with `Books.stock` ≤ 5, book in review with `Books.submittedBy = david`) and matching `StatusHistory` rows in `db/data/bookshop-Books.csv`, `db/data/bookshop-BookAuthors.csv`, `db/data/bookshop-StatusHistory.csv`
-- [ ] T071 [P] [US9] Create sample orders for published books in `db/data/bookshop-Orders.csv`
-- [ ] T072 [US9] Create local Fiori launchpad sandbox with one tile per app (shop, editorial, authors, review, sales, admin, genres, publishers, languages) in `app/launchpage.html`
-- [ ] T073 [US9] Run `test/steps/demo.steps.js` until all `@DEMO-*` scenarios pass, then remove `@wip` from `test/features/demo.feature`
-
-**Checkpoint**: Demo vollständig lokal vorführbar
-
----
-
-## Phase 11: User Story 8 – Administrator pflegt Stammdaten und Genre-Zuordnungen (Priority: P3)
-
-**Goal**: Admin pflegt Genres (hierarchisch), Verlage, Sprachen und Redakteur-Genre-Zuordnungen; verwendete Stammdaten sind löschgeschützt.
-
-**Independent Test**: `@ADMIN-001` … `@ADMIN-007` in `test/features/administration.feature` grün; Quickstart-Szenario 8.
-
-### Tests for User Story 8 ⚠️
-
-- [ ] T074 [US8] Write step definitions for `@ADMIN-001`–`@ADMIN-007` in `test/steps/administration.steps.js`; confirm they fail
-
-### Implementation for User Story 8
-
-- [ ] T075 [P] [US8] Implement pure `genres.fullNameOf(parent, name)` and `genres.ancestorRows(genreID, parentAncestors)` for `Genres.fullName` and `GenreAncestors` (data-model.md) in `srv/domain/genres.js` with unit tests in `test/unit/genres.test.js`
-- [ ] T076 [US8] Extend `AdminService` with draft-enabled `Genres` (composition `editors` → `EditorGenres.user`, `EditorGenres.genre`), `Publishers`, `Languages` (CRUD) in `srv/admin-service.cds`
-- [ ] T077 [US8] Implement handlers in `srv/admin-service.js`: after `CREATE` of `Genres` compute `Genres.fullName` and insert `GenreAncestors`; before `DELETE` reject used `Genres.books` („Genre wird noch verwendet“), used `Publishers`/`Languages`
-- [ ] T078 [P] [US8] Generate Fiori Elements V4 apps `genres` (with `editors` table), `publishers`, `languages` on `AdminService` via fiori-mcp in `app/genres/`, `app/publishers/`, `app/languages/` with annotations in their `annotations.cds`
-- [ ] T079 [US8] Run `test/steps/administration.steps.js` until all `@ADMIN-*` scenarios pass, then remove `@wip` from `test/features/administration.feature`
-
-**Checkpoint**: Alle User Stories implementiert
-
----
-
-## Phase 12: Polish, BTP-Readiness & Quality Gates
-
-**Purpose**: MTA/XSUAA, Linting, Coverage, Dokumentation
-
-- [ ] T080 Add deployment artifacts with `cds add hana,xsuaa,html5-repo,approuter,mta` (HANA only in `[production]`) producing `mta.yaml`, `app/router/xs-app.json`, `app/router/package.json` and HTML5 modules for all apps
-- [ ] T081 Regenerate `xs-security.json` via `cds compile srv --to xsuaa` and add role-collections `Bookshop_Customer`, `Bookshop_Editor`, `Bookshop_Reviewer`, `Bookshop_Sales`, `Bookshop_Admin` per contracts/authorization.md in `xs-security.json`
-- [ ] T082 [P] Add FLP inbounds (`crossNavigation`) for Work-Zone readiness in every `app/*/webapp/manifest.json`
-- [ ] T083 [P] Run ui5-MCP `run_ui5_linter` and `run_manifest_validation` for every app in `app/*/` and fix findings
-- [ ] T084 Run `npm run lint` and fix all `cds lint`/ESLint findings across `db/`, `srv/`, `test/`
-- [ ] T085 Run `npm run test:coverage`; ensure 71/71 scenarios green and no `@wip` left in `test/features/*.feature`, report in `test/reports/behaviour.json`
-- [ ] T086 Run `mbt build` to validate `mta.yaml` produces `mta_archives/bookshop_*.mtar`
-- [ ] T087 [P] Write `README.md` (start, mock users, apps, tests, deployment) referencing `specs/001-book-catalog-approval/quickstart.md`
-- [ ] T088 Execute manual validation table of `specs/001-book-catalog-approval/quickstart.md` with each mock user (Playwright-MCP for UI checks) and record results in the PR description
+- [ ] T071 Add deployment artifacts with `cds add hana,xsuaa,html5-repo,approuter,mta` (HANA only in `[production]`) producing `mta.yaml`, `app/router/xs-app.json`, `app/router/package.json` and HTML5 modules for all 10 apps
+- [ ] T072 Regenerate `xs-security.json` via `cds compile srv --to xsuaa` and add role-collections `Bookshop_Customer`, `Bookshop_Editor`, `Bookshop_Reviewer`, `Bookshop_Sales`, `Bookshop_Admin` per contracts/authorization.md in `xs-security.json`
+- [ ] T073 [P] Add FLP inbounds (`crossNavigation`) for Work-Zone readiness in every `app/*/webapp/manifest.json`
+- [ ] T074 [P] Run ui5-MCP `run_ui5_linter` and `run_manifest_validation` for every app in `app/*/` and fix findings
+- [ ] T075 Run `npm run lint` and fix all `cds lint`/ESLint findings across `db/`, `srv/`, `test/`
+- [ ] T076 Run `npm run test:coverage`; ensure 71/71 scenarios green and no `@wip` left in `test/features/*.feature`; report in `test/reports/behaviour.json`
+- [ ] T077 Run `mbt build` to validate `mta.yaml` produces `mta_archives/bookshop_*.mtar`
+- [ ] T078 [P] Write `README.md` (start, mock users, apps, tests, deployment) referencing `specs/001-book-catalog-approval/quickstart.md`
+- [ ] T079 Execute the manual validation table of `specs/001-book-catalog-approval/quickstart.md` with each mock user (Playwright-MCP for UI checks) and record results in the PR description
 
 ---
 
@@ -294,72 +328,76 @@ App-Generierung und FE-Änderungen, `ui5`-MCP-Linter vor dem Merge von UI5-Code.
 
 ### Phase Dependencies
 
-- **Setup (Phase 1)** → **Foundational (Phase 2)** → blockiert alle Stories
-- **User Stories (Phase 3–11)**: nach Phase 2; empfohlen in Prioritätsreihenfolge
-- **Polish (Phase 12)**: nach allen gewünschten Stories
+```text
+Phase 1 ─▶ Phase 2 ─┬─▶ Track A (US1) ─┐
+                    ├─▶ Track B (US2) ─┤
+                    ├─▶ Track C (US4) ─┤
+                    ├─▶ Track D (US5) ─┼─▶ Phase 9 Merge ─▶ 10 (US3) ─▶ 11 (US7) ─▶ 12 (US6) ─▶ 13 ─▶ 14
+                    ├─▶ Track E (US8) ─┤
+                    └─▶ Track F (US9) ─┘
+```
 
-### User Story Dependencies
+- **Phase 1–2**: sequenziell, blockiert alle Tracks
+- **Phase 3–8**: vollständig parallel – keine gemeinsamen Dateien, keine Laufzeitabhängigkeit
+  zwischen Tracks (Givens über Fixtures, geteilte Logik aus Phase 2)
+- **Phase 9–14**: sequenziell nach Abschluss aller Tracks
 
-| Story | Hängt ab von | Grund |
-|---|---|---|
-| US1 (P1) | Phase 2 | – |
-| US2 (P1) | US1 | Bücher müssen eingereicht werden können (Testdaten können per Fixture gesetzt werden; Aktion `submit` für `@REVIEW-005`/`@REVIEW-007`) |
-| US3 (P1) | US2 | `approve` löst Veröffentlichung aus (`@LIFE-003`); `@LIFE-004` (erik) nutzt `SalesService` aus US5 bzw. Stub aus T045 |
-| US7 (P1) | US1, US2, US3 | prüft Regeln aller vorhandenen Services; legt Stubs für Catalog/Sales an |
-| US4 (P2) | Phase 2 (+ T045-Stub) | unabhängig von Redaktion – Testdaten per Fixture |
-| US5 (P2) | Phase 2, US4 (`Orders` für `@SALES-002`, `@SALES-006`) | |
-| US6 (P2) | US1, US2, US3, US4, US5 | annotiert alle Apps |
-| US9 (P2) | alle Services (Durchlauf `@DEMO-004`) | |
-| US8 (P3) | Phase 2 | unabhängig; `@ADMIN-004/005` nutzen EditorialService aus US1 |
+### Warum die Tracks unabhängig sind
 
-### Within Each User Story
+| Potenzielle Kopplung | Auflösung |
+|---|---|
+| US2 braucht eingereichte Bücher aus US1 | `givenBook(…, {status: 'R', submittedBy})` |
+| US3-Logik (Historie, Veröffentlichung, Feldsperren) in mehreren Services | als geteilte Funktionen in Phase 2 (T013, T016), Tracks rufen sie nur auf |
+| Flow-Annotationen in einer Datei `srv/flows.cds` | je Service in der eigenen `*-service.cds` |
+| fiori-mcp ändert `package.json` | Einträge vorab in T022; Änderungen im Track verwerfen |
+| Gemeinsame UI-Konventionen (Labels, Status-Farben, Value Helps) | zentral in `app/common.cds` (T018) |
+| Demo-CSVs kollidieren mit Test-Fixtures | Fixtures upserten per Titel, ISBN-Präfix `979-1` nur für Tests |
+| Szenarien über mehrere Services | in Phase 10–13 verschoben |
 
-- Step-Definitionen zuerst (müssen fehlschlagen) → reine Domänenfunktionen → CDS-Service → Flows → Handler → Fiori-App/Annotationen → Szenarien grün → `@wip` entfernen
+### Within Each Track
 
-### Parallel Opportunities
-
-- Phase 1: T003, T004
-- Phase 2: T010, T012, T014, T016 parallel zu T005–T009
-- In jeder Story: Unit-Tests und reine Domänenfunktionen ([P]) parallel zu Step-Definitionen
-- US4 und US8 können nach Phase 2 parallel zu US1–US3 laufen
-- Phase 12: T082, T083, T087
+Step-Definitionen (fehlschlagend) → CDS-Service inkl. Flow → Handler → LROP-App(s) mit Annotationen → Szenarien grün → UI5-Linter
 
 ---
 
-## Parallel Example: User Story 1
+## Parallel Example: Orchestrator nach Phase 2
 
 ```bash
-# Parallel nach T018:
-Task: "Write unit tests for ISBN normalization/check digit in test/unit/books.test.js"      # T019
-Task: "Implement books.normalizeIsbn/validateIsbn/missingFields in srv/domain/books.js"     # T020
-Task: "Generate Fiori Elements app authors in app/authors/"                                # T026 (nach T021)
+# Orchestrator (auf feature/bookshop) startet je einen Implementierungs-Agenten pro Worktree:
+Agent A  cwd=../bookshop-worktrees/us1-editorial  branch=feature/bookshop-us1-editorial  "Execute T024–T030"
+Agent B  cwd=../bookshop-worktrees/us2-review     branch=feature/bookshop-us2-review     "Execute T031–T035"
+Agent C  cwd=../bookshop-worktrees/us4-shop       branch=feature/bookshop-us4-shop       "Execute T036–T040"
+Agent D  cwd=../bookshop-worktrees/us5-sales      branch=feature/bookshop-us5-sales      "Execute T041–T046"
+Agent E  cwd=../bookshop-worktrees/us8-admin      branch=feature/bookshop-us8-admin      "Execute T047–T053"
+Agent F  cwd=../bookshop-worktrees/us9-demo       branch=feature/bookshop-us9-demo       "Execute T054–T060"
+# Jeder Prompt enthält: Task-Range, Ownership-Liste des Tracks, Verweis auf specs/001-book-catalog-approval/*.md,
+# „geteilte Dateien read-only – Bedarf melden“, „nicht mergen, tasks.md nicht ändern“.
+# Orchestrator: Meldungen einsammeln → DoD prüfen → mergen → übrige Tracks rebasen → nächste Meldung.
 ```
 
-## Parallel Example: User Story 6
+## Parallel Example: innerhalb Phase 2
 
 ```bash
-Task: "Start-list defaults in app/editorial|sales|admin/annotations.cds"   # T062
-Task: "Status criticality in all book apps"                                # T063
-Task: "Low-stock indicator in app/sales|admin/annotations.cds"             # T064
+Task: "T012 calendar.js + tests"   Task: "T013 books.js + tests"   Task: "T014 orders.js + tests"
+Task: "T015 genres.js + tests"     Task: "T017 messages_de"        Task: "T018 app/common.cds"
+Task: "T020 behaviour-coverage.js"
 ```
 
 ---
 
 ## Implementation Strategy
 
-### MVP First (P1-Stories)
+### MVP First
 
-1. Phase 1 + Phase 2
-2. US1 → einreichen funktioniert (**STOP & VALIDATE**: `@EDIT-*` grün, Quickstart 3–4)
-3. US2 → US3 → US7: vollständiger redaktioneller Prozess mit serverseitiger Absicherung
-4. Demo des MVP: Redaktion, Lektorat, Archivierung
+1. Phase 1–2 (Grundlage)
+2. Track A (US1) + Track B (US2) + Track E (US8, für Archivieren) → Merge → Phase 10 (US3) → Phase 11 (US7)
+3. **STOP & VALIDATE**: redaktioneller Prozess Ende-zu-Ende
 
-### Incremental Delivery
+### Volle Parallelisierung (empfohlen mit Orchestrator)
 
-1. MVP (US1, US2, US3, US7)
-2. US4 Shop → US5 Vertrieb → US6 Arbeitslisten → US9 Demo-Daten
-3. US8 Stammdaten-Apps
-4. Phase 12: BTP-Readiness und Quality Gates – erst danach PR auf `main` (Constitution: keine `@wip`-Szenarien)
+1. Phase 1–2 durch einen Agenten
+2. Alle sechs Tracks gleichzeitig
+3. Integration Phase 9–14 durch einen Agenten; erst danach PR auf `main` (keine `@wip`-Szenarien)
 
 ---
 
@@ -367,5 +405,5 @@ Task: "Low-stock indicator in app/sales|admin/annotations.cds"             # T06
 
 - [P] = andere Dateien, keine offenen Abhängigkeiten
 - Domänenfunktionen bleiben rein (kein `cds`/DB-Zugriff); Handler orchestrieren nur
-- Nach jeder Story bzw. logischen Gruppe committen
+- Commit je Task bzw. logischer Gruppe im jeweiligen Track-Branch
 - Abweichungen von MCP-Empfehlungen im PR begründen (Constitution)
