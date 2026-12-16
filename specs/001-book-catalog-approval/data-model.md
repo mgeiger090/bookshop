@@ -6,7 +6,7 @@ Namespace `bookshop` (`db/schema.cds`). Wiederverwendung aus `@sap/cds/common`: 
 
 ## Codelisten
 
-### BookStatus (`CodeList`)
+### BookStatuses (`CodeList`)
 
 | code | name (de) | criticality | Bedeutung |
 |---|---|---|---|
@@ -43,11 +43,11 @@ Typ `BookStatusCode : String(1) enum { Draft = 'D'; InReview = 'R'; Approved = '
 | `stock` | `Integer default 0` | `>= 0`; wird durch Bestellungen atomar reduziert |
 | `blurb` | `LargeString` | Klappentext; Pflicht bei Einreichung |
 | `keywords` | `String(500)` | optional; `@cds.search` |
-| `status` | `Association to BookStatus default 'D'` | `@readonly`, `@flow.status` (in Services) |
+| `status` | `Association to BookStatuses default 'D'` | `@readonly`, `@flow.status` (in Services) |
 | `rejectionReason` | `String(1000)` | gesetzt bei `reject`, geleert bei `submit`; `@readonly` |
 | `submittedBy` | `String(255)` | gesetzt bei `submit`; `@readonly` |
 | `lastEditedBy` | `String(255)` | gesetzt beim Speichern eines Entwurfs; `@readonly` |
-| `history` | `Composition of many StatusHistory` | `@readonly` |
+| `history` | `Composition of many StatusChanges` | `@readonly` |
 | `orders` | `Association to many Orders` | nur im SalesService exponiert |
 | `lowStock` | `Boolean = stock <= 5` | berechnet (on-read), FR-032 |
 | `isRejected` | `Boolean = rejectionReason is not null` | berechnet, FR-031 |
@@ -115,13 +115,13 @@ Eindeutig: (`user`, `genre`). Änderungen wirken sofort (`@ADMIN-004`, `@ADMIN-0
 `sap.common.Languages` (aus `@sap/cds/common`), im AdminService pflegbar; Löschen verboten, wenn
 Bücher zugeordnet.
 
-### StatusHistory (`cuid`)
+### StatusChanges (`cuid`)
 
 | Element | Typ | Regeln |
 |---|---|---|
 | `book` | `Association to Books` | Parent |
-| `fromStatus` | `Association to BookStatus` | |
-| `toStatus` | `Association to BookStatus` | |
+| `fromStatus` | `Association to BookStatuses` | |
+| `toStatus` | `Association to BookStatuses` | |
 | `changedAt` | `Timestamp` | Pflicht |
 | `changedBy` | `String(255)` | Benutzer-ID oder `System` |
 | `comment` | `String(1000)` | Pflicht bei `reject` |
@@ -161,7 +161,13 @@ Unveränderlich nach Anlage (nur `CREATE` über Aktion `order`, `READ` für Vert
 Bearbeitbarkeit je Status (FR-015): D = bibliografisch + kaufmännisch (Redakteur); R, A = gesperrt;
 P = nur `price`/`currency`/`stock` (Vertrieb); X = unveränderlich. Löschen: nie (`@LIFE-009`).
 
-## Beispieldaten (`db/data/*.csv`, FR-041)
+## Beispieldaten (FR-041)
+
+Referenzdaten (immer geladen) in `db/data/*.csv`: `BookStatuses`, `BookFormats`, `sap.common`
+Languages/Currencies/Countries, `Genres`, `GenreAncestors`, `EditorGenres`. Demo-Daten (nur Profil
+`development`) in `test/data/*.csv`: `Books`, `BookAuthors`, `Authors`, `Publishers`,
+`StatusChanges`, `Orders`.
+
 
 - ≥ 30 Bücher in allen 5 Status, ≥ 15 Autoren, Genre-Hierarchie ≥ 3 Ebenen
   (z. B. Belletristik > Krimi > Skandinavien; Sachbuch > Geschichte > Mittelalter).

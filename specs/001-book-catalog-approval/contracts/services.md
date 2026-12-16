@@ -76,5 +76,5 @@ Nach `approve`: bei `releaseDate ≤ heute (Europe/Berlin)` sofort `P` (zweiter 
 
 - `lifecycle.publishDueBooks(now)`: läuft alle 5 Minuten (`cds.spawn`, privilegierter Benutzer) und
   nach jedem `approve`; Zeitbasis Europe/Berlin.
-- Jeder Statuswechsel schreibt genau einen `StatusHistory`-Eintrag; abgelehnte Aufrufe schreiben
+- Jeder Statuswechsel schreibt genau einen `StatusChanges`-Eintrag; abgelehnte Aufrufe schreiben
   keinen (`@AUTH-001`).

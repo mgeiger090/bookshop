@@ -1,6 +1,6 @@
 # Feature Specification: Buchkatalog-Verwaltung mit redaktionellem Freigabeprozess
 
-**Feature Branch**: `version/specification`
+**Feature Branch**: `feature/bookshop`
 
 **Created**: 2026-12-16
 
@@ -592,7 +592,8 @@ Gherkin: [demo.feature](../../test/features/demo.feature)
 - **Buch-Autor-Zuordnung**: Verknüpft Buch und Autor mit einer Position (1 = Hauptautor).
 - **Genre**: Hierarchischer Katalogbegriff mit optionalem übergeordnetem Genre
   (z. B. Belletristik > Krimi > Skandinavien).
-- **Verlag**, **Sprache**, **Währung**: Vom Administrator gepflegte Stammdaten bzw. Wertelisten.
+- **Verlag**, **Sprache**: Vom Administrator gepflegte Stammdaten. **Währung**: feste
+  Werteliste (ISO 4217), nicht über die Anwendung pflegbar.
 - **Statushistorie-Eintrag**: Buch, Ausgangs- und Zielstatus, Zeitpunkt, Person (oder „System“),
   optionaler Kommentar (bei Zurückweisung Pflicht).
 - **Bestellung**: Buch, Kunde, Menge, Preis und Währung zum Bestellzeitpunkt, Zeitpunkt.

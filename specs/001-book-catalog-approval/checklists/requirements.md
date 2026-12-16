@@ -32,7 +32,7 @@
 ## Notes
 
 - Iteration 1: "atomar" in FR-021 replaced by a business-level wording; all items pass.
-- Constitution Principle I: all 68 acceptance scenarios live as Gherkin in `test/features/*.feature`
+- Constitution Principle I: all 71 acceptance scenarios live as Gherkin in `test/features/*.feature`
   (tagged, unique IDs, feature-level `@wip`) and are rendered 1:1 into spec.md; all FR tag
   references resolve to existing scenarios. Syntax validated with `@cucumber/gherkin`.
 - No clarification markers: open points were resolved with documented defaults in *Assumptions*

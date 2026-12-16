@@ -6,8 +6,13 @@ Quellen: cds-mcp `search_docs` (capire), fiori-mcp `search_docs`, CAP 10.2 Runti
 ## R-01 Plattform, Versionen und Datenbank
 
 - **Decision**: CAP Node.js mit `@sap/cds` 10.x / `@sap/cds-dk` 10.x, Node 24. Datenbank
-  `@cap-js/sqlite` für Entwicklung und Tests (In-Memory, CSV-Initialdaten aus `db/data`);
-  `@cap-js/hana` nur im Profil `[production]`.
+  `@cap-js/sqlite` für Entwicklung und Tests (In-Memory); `@cap-js/hana` nur im Profil
+  `[production]`. CSV-Daten nach CAP-Konvention getrennt: Referenz-/Stammdaten (Codelisten,
+  Sprachen, Währungen, Länder, Genre-Hierarchie, Redakteur-Zuordnungen) in `db/data`, Demo-Daten
+  (Bücher, Autoren, Verlage, Bestellungen, Historie) in `test/data`. `cds.requires.db.data`:
+  `[development]` → `db/data` + `test/data`, `[test]` → nur `db/data`, `[production]` → nur
+  `db/data`. Die Szenarien `@DEMO-002/003` laden `test/data` gezielt in ihre eigene In-Memory-DB
+  (zu Beginn von T019 verifizieren, dass `cds.test` das Profil `test` aktiviert).
 - **Rationale**: Vorgabe des Nutzers (CAP, SQLite) und der Constitution (SQLite lokal/Test, HANA
   Cloud produktiv). In-Memory-SQLite macht Tests deterministisch und isoliert (Constitution III).
 - **Alternatives considered**: Persistente `db.sqlite`-Datei für `cds watch` – verworfen (KISS;
@@ -24,7 +29,7 @@ Quellen: cds-mcp `search_docs` (capire), fiori-mcp `search_docs`, CAP 10.2 Runti
 
 ## R-03 Lebenszyklus über CAP Status-Transition Flows
 
-- **Decision**: `Books.status` als Assoziation auf Codeliste `BookStatus` (enum `code`), annotiert
+- **Decision**: `Books.status` als Assoziation auf Codeliste `BookStatuses` (enum `code`), annotiert
   mit `@flow.status`; Aktionen mit `@from`/`@to`:
   `submit` (D→R), `approve` (R→A), `reject` (R→D), `archive` (P→X), `order` (`@from: #Published`).
   Der Übergang A→P („Veröffentlichen“) ist keine Benutzeraktion, sondern läuft im System (R-07).
@@ -109,7 +114,7 @@ Quellen: cds-mcp `search_docs` (capire), fiori-mcp `search_docs`, CAP 10.2 Runti
 
 ## R-08 Statushistorie (FR-016)
 
-- **Decision**: Komposition `Books.history` → `StatusHistory(fromStatus, toStatus, changedAt,
+- **Decision**: Komposition `Books.history` → `StatusChanges(fromStatus, toStatus, changedAt,
   changedBy, comment)`; geschrieben in after-Handlern der Flow-Aktionen und in R-07 über eine
   gemeinsame Funktion `lifecycle.recordTransition()`. Im UI lesend (`@readonly`).
 - **Rationale**: Kommentar (Zurückweisungsgrund) und Person „System“ sind Pflicht – das
@@ -123,7 +128,8 @@ Quellen: cds-mcp `search_docs` (capire), fiori-mcp `search_docs`, CAP 10.2 Runti
   da Flow-Aktionen von Lektoren `modifiedBy` überschreiben würden). `lastEditedBy` wird beim
   Speichern (Draft-Aktivierung) im EditorialService gesetzt, `submittedBy` bei `submit`.
   `ReviewService.Books` enthält berechnetes Element
-  `canApprove = (submittedBy <> $user and lastEditedBy <> $user)`; `approve` erhält zusätzlich
+  `canApprove = (coalesce(submittedBy, '') <> $user and coalesce(lastEditedBy, '') <> $user)`
+  (`coalesce`, damit leere Felder nicht zu NULL → „nicht freigebbar“ führen); `approve` erhält zusätzlich
   `@Core.OperationAvailable: (:in.canApprove)` (UI, `@LIST-007`) und einen before-Handler mit
   Fehlertext „Vier-Augen-Prinzip: eigene Bücher können nicht freigegeben werden“ (Server).
 - **Rationale**: UI-Steuerung deklarativ; Erzwingung serverseitig.
@@ -156,10 +162,10 @@ Quellen: cds-mcp `search_docs` (capire), fiori-mcp `search_docs`, CAP 10.2 Runti
   review, sales, orders, admin, genres, publishers, languages), generiert per fiori-mcp
   `generate_fiori_app_cap`, Anpassungen per fiori-mcp-Funktionalitäten bzw. Annotationen:
   - Startlisten (FR-030): Service-Projektionen + `@Common.FilterDefaultValue`
-    (z. B. Redakteur: `status_code = 'D'`, `isMine = true`; Vertrieb: `stock > 0` über
+    (z. B. Redakteur: `status_code = 'D'`, `isMine = true`; Vertrieb: `status_code = 'P'` und `stock > 0` über
     `UI.SelectionVariant` als Default-Variante).
   - `isMine` als berechnetes Element `(createdBy = $user or lastEditedBy = $user)`.
-  - Status-Farben (FR-031): `BookStatus.criticality` (0 neutral, 2 kritisch, 5 Information,
+  - Status-Farben (FR-031): `BookStatuses.criticality` (0 neutral, 2 kritisch, 5 Information,
     3 positiv, 1 negativ) + `Criticality`-Annotation; „zurückgewiesen“ über
     `isRejected = rejectionReason is not null` mit Criticality.
   - Niedriger Bestand (FR-032): berechnetes Element `lowStock = stock <= 5` + Criticality.

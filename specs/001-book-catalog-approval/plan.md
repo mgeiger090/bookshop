@@ -66,7 +66,7 @@ deterministische, isolierte Tests (In-Memory-DB); Oberflächensprache Deutsch
 | IV | KISS / YAGNI | ✅ ein Service je Rolle, kein Framework über CAP hinaus | ✅ siehe Complexity Tracking (Closure-Tabelle, 10 Apps) |
 | V | CAP-Standard first (CDS in `db/`, Services in `srv/`, Annotationen, Draft, generische Handler) | ✅ Flows, `@restrict`, Draft, `@assert` | ✅ Custom-Handler nur für nicht deklarierbare Regeln ([research.md](./research.md) R-04 … R-10) |
 | Tech | Plural-PascalCase-Entitäten, camelCase-Elemente, `@requires`/`@restrict`, Struktur `db/ srv/ app/ test/` | ✅ | ✅ [data-model.md](./data-model.md) |
-| Workflow | Feature-Branch, PR auf `main`, Quality-Gates (Gherkin-Syntax, Tests grün, Coverage, `cds lint`/ESLint, UI5-Linter + Manifest-Validierung) | ✅ Branch `feature/bookshop` | ✅ npm-Skripte `lint`, `test`, `test:coverage`; UI5-Linter je App |
+| Workflow | Feature-Branch, PR auf `main`, Quality-Gates (Gherkin-Syntax, Tests grün, Coverage, `cds lint`/ESLint, UI5-Linter + Manifest-Validierung) | ✅ Branch `feature/bookshop` | ✅ npm-Skripte `lint`, `test`, `test:coverage`; UI5-Linter je App; CI-Pipeline `.github/workflows/ci.yml` erzwingt alle Gates |
 | MCP | cds-mcp für Modell/Doku, fiori-mcp für App-Generierung, ui5 für Linter, playwright für UI-Verifikation | ✅ cds-mcp & fiori-mcp in Phase 0 genutzt | ✅ App-Generierung per `fiori-mcp` vorgesehen |
 
 **Ergebnis**: Keine unbegründeten Verstöße. Gate bestanden.
@@ -97,7 +97,7 @@ mta.yaml                 # cds add mta (srv, db-deployer, approuter, html5 repo,
 xs-security.json         # Scopes, Role-Templates, Role-Collections
 db/
 ├── schema.cds           # Domänenmodell (namespace bookshop)
-└── data/                # CSV-Beispieldaten (bookshop-*.csv, sap.common-*.csv)
+└── data/                # Referenzdaten (Codelisten, sap.common-*, Genres, EditorGenres)
 srv/
 ├── catalog-service.cds  # Kunde
 ├── editorial-service.cds# Redakteur
@@ -127,13 +127,16 @@ app/
 ├── publishers/          # Administrator: Verlage
 ├── languages/           # Administrator: Sprachen
 ├── router/              # Standalone App Router (xs-app.json)
+├── services.cds         # Sammeldatei der App-Annotationen (using …/annotations, common.cds)
 └── */annotations.cds    # UI-Annotationen je App
 test/
 ├── features/            # Gherkin (vorhanden)
 ├── steps/               # jest-cucumber Step-Definitionen (je Feature-Datei)
-├── support/             # cds.test-Setup, Benutzer-Kontexte, Test-Fixtures
+├── support/             # cds.test-Setup, Benutzer-Kontexte, Fixtures, gemeinsame Steps (common-steps.js)
+├── data/                # Demo-Daten (nur Profil development, CAP-Konvention)
 ├── unit/                # Unit-Tests der reinen Domänenfunktionen
 └── behaviour-coverage.js
+.github/workflows/ci.yml # Quality Gates im CI
 ```
 
 **Structure Decision**: CAP-Standardstruktur (`db/`, `srv/`, `app/`, `test/`) gemäß Constitution.
@@ -161,4 +164,5 @@ Die Umsetzung erfolgt in drei Stufen (Details und Datei-Ownership in [tasks.md](
 | Closure-Tabelle `GenreAncestors` (per Handler gepflegt) | Redakteursrechte und Kundenfilter gelten inkl. aller Untergenres beliebiger Tiefe (FR-006, FR-020, FR-023) – in `@restrict where` nur über Pfade/`exists` ausdrückbar | Rekursive Abfragen sind in `@restrict` nicht möglich; JWT-Attribute scheiden aus, weil Zuordnungen zur Laufzeit vom Admin geändert werden (`@ADMIN-005`) |
 | 10 Fiori-Elements-Apps (LROP) | Jede FE-App hat genau eine Einstiegsliste; Rollen brauchen unterschiedliche Startlisten/Aktionen (FR-030, FR-034) | Eine App mit rollenabhängigem Verhalten erfordert Custom-Controller-Code |
 | Custom-Handler (ISBN-Prüfziffer, Vier-Augen, Feldsperren, Historie, Veröffentlichung, Bestellung) | Nicht deklarativ abbildbar (siehe [research.md](./research.md)) | – |
+| Geteilte Domänenlogik vor den Gherkin-Steps (Phase 2: T013–T016) | Parallele Tracks brauchen eine stabile, geteilte Logik; sie entsteht unit-test-first (Tests vor Implementierung). Die Outside-in-Prüfung erfolgt in jedem Track über dessen Szenarien, bevor `@wip` entfernt wird | Rein szenariogetriebene Entwicklung je Track würde dieselbe Logik in mehreren Branches parallel und abweichend entstehen lassen |
 | HANA im Produktivprofil zusätzlich zu SQLite | SQLite ist auf SAP BTP Cloud Foundry nicht persistent/unterstützt; Constitution schreibt HANA Cloud produktiv vor | Nur SQLite würde das MTA nicht lauffähig machen |

@@ -24,7 +24,7 @@ cds watch            # Profil development: SQLite in-memory + CSV-Beispieldaten,
 
 | # | Benutzer | Schritt | Erwartung | Szenario |
 |---|---|---|---|---|
-| 1 | karl | Shop öffnen, nach Autor/Genre filtern | nur veröffentlichte Bücher; Genre-Filter enthält Untergenres | `@SHOP-001`–`@SHOP-005` |
+| 1 | karl | Shop öffnen, nach Autor/Genre filtern; ein bestimmtes Buch suchen | nur veröffentlichte Bücher; Genre-Filter enthält Untergenres; Buch nach ≤ 3 Interaktionen gefunden (SC-005) | `@SHOP-001`–`@SHOP-005` |
 | 2 | alice | Redaktion öffnen | Startliste „Meine Entwürfe und zurückgewiesenen Bücher“, zurückgewiesene markiert | `@LIST-001`, `@LIST-002` |
 | 3 | alice | neues Buch in „Belletristik > Krimi“ anlegen, speichern, einreichen | Status „In Prüfung“, Historie-Eintrag | `@EDIT-001`, `@EDIT-007` |
 | 4 | alice + david | beide öffnen denselben Entwurf zum Bearbeiten | david erhält „Buch wird gerade von alice bearbeitet“ | `@EDIT-013` |
