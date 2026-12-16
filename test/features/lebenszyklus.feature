@@ -12,8 +12,8 @@ Feature: Lebenszyklus und Statushistorie eines Buches
   @LIFE-002
   Scenario: Freigegebenes Buch wird am Erscheinungsdatum veröffentlicht
     Given das Buch "Nachtfrost" hat den Status "Freigegeben" mit dem Erscheinungsdatum "2027-03-01"
-    When der "2027-03-01" erreicht ist
-    Then hat das Buch den Status "Veröffentlicht"
+    When der "2027-03-01" um 00:00 Uhr deutscher Zeit erreicht ist
+    Then hat das Buch spätestens 15 Minuten danach den Status "Veröffentlicht"
     And die Statushistorie enthält einen Eintrag "Freigegeben → Veröffentlicht" mit Person "System"
 
   @LIFE-003
@@ -60,3 +60,15 @@ Feature: Lebenszyklus und Statushistorie eines Buches
     Given das Buch "Nachtfrost" hat den Status "Archiviert"
     When "erik" den Preis von "Nachtfrost" ändert
     Then wird die Änderung mit dem Hinweis "Archivierte Bücher können nicht geändert werden" abgelehnt
+
+  @LIFE-009
+  Scenario Outline: Bücher können nicht gelöscht werden
+    Given das Buch "Sturmzeit" hat den Status "<status>"
+    When "<benutzer>" das Buch "Sturmzeit" löscht
+    Then wird das Löschen mit dem Hinweis "Bücher können nicht gelöscht werden" abgelehnt
+    And das Buch "Sturmzeit" ist unverändert vorhanden
+
+    Examples:
+      | benutzer | status         |
+      | alice    | Entwurf        |
+      | frida    | Veröffentlicht |

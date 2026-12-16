@@ -81,3 +81,10 @@ Feature: Bücher und Autoren erfassen und zur Prüfung einreichen
     Given das Buch "Nachtfrost" hat den Status "In Prüfung"
     When "alice" den Titel von "Nachtfrost" ändert
     Then wird die Änderung mit dem Hinweis "Nur Entwürfe können bearbeitet werden" abgelehnt
+
+  @EDIT-013
+  Scenario: Ein Entwurf in Bearbeitung ist für andere Redakteure gesperrt
+    Given das Buch "Sturmzeit" im Genre "Belletristik" hat den Status "Entwurf"
+    And "alice" hat mit der Bearbeitung von "Sturmzeit" begonnen und sie noch nicht abgeschlossen
+    When "david" mit der Bearbeitung von "Sturmzeit" beginnt
+    Then wird die Bearbeitung mit dem Hinweis "Buch wird gerade von alice bearbeitet" abgelehnt

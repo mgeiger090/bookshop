@@ -38,3 +38,24 @@ Feature: Serverseitige Durchsetzung von Rollen- und Statusregeln
     Given das Buch "Die Hanse" gehört zum Genre "Sachbuch > Geschichte" und hat den Status "Entwurf"
     When "alice" die Detailansicht von "Die Hanse" direkt aufruft
     Then erhält "alice" den Hinweis "Buch nicht gefunden"
+
+  @AUTH-005
+  Scenario Outline: Jede Rolle sieht nur Bücher in den für ihre Aufgabe nötigen Status
+    Given ein Buch im Genre "Belletristik" hat den Status "<status>"
+    When "<benutzer>" die Bücherliste aufruft
+    Then ist das Buch für "<benutzer>" <sichtbarkeit>
+
+    Examples:
+      | benutzer | status         | sichtbarkeit     |
+      | alice    | Entwurf        | sichtbar         |
+      | alice    | Archiviert     | sichtbar         |
+      | clara    | In Prüfung     | sichtbar         |
+      | clara    | Entwurf        | nicht sichtbar   |
+      | clara    | Freigegeben    | nicht sichtbar   |
+      | clara    | Veröffentlicht | nicht sichtbar   |
+      | erik     | Veröffentlicht | sichtbar         |
+      | erik     | Archiviert     | sichtbar         |
+      | erik     | Entwurf        | nicht sichtbar   |
+      | erik     | Freigegeben    | nicht sichtbar   |
+      | frida    | Entwurf        | sichtbar         |
+      | frida    | Freigegeben    | sichtbar         |
